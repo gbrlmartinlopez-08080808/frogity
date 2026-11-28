@@ -776,12 +776,13 @@ async function processPage(page: PDFPageProxy, pageNo: number, ctx: DocCtx): Pro
       for (const it of items) {
         if (absorbed.has(it)) continue;
         if (!centerIn(it, orig)) continue;
-        if (inTextLine(it)) continue;
-        // (a title in bold or larger type near a chart is the text's own)
-        if (!tickish(it) && (it.bold || it.fh > body * 1.08) && it.fh >= body * 0.85) continue;
-        // small labels (legends, axis ticks) may sit a little outside the drawing; so may the chart's numbers and its axis titles,
-        // set in a font of their own (not the text's)
-        const pad = it.fh < body * 0.85 ? body * 1.4 : tickish(it) ? body * (it.body ? 1.6 : 2.6) : !it.body && it.str.trim().length < 70 && !/^(fig|tab)/i.test(it.str.trim()) ? body * 1.1 : body * 0.4;
+        // inside the drawing, or just at its edge, everything is the drawing's (as it always was): small labels a little further
+        const near = it.fh < body * 0.85 ? body * 1.4 : body * 0.4;
+        let pad = near;
+        // further out, a chart's numbers and its axis titles in a font of their own — but not the start of a line of text beside
+        // it, nor a title in bold or larger type
+        if (!centerIn(it, { x0: b.x0 - near, x1: b.x1 + near, top: b.top - near, bot: b.bot + near }) && !inTextLine(it) && !((it.bold || it.fh > body * 1.08) && !tickish(it)))
+          pad = tickish(it) ? body * (it.body ? 1.6 : 2.6) : !it.body && it.str.trim().length < 70 && !/^(fig|tab)/i.test(it.str.trim()) ? body * 1.1 : near;
         if (centerIn(it, { x0: b.x0 - pad, x1: b.x1 + pad, top: b.top - pad, bot: b.bot + pad })) {
           absorbed.add(it);
           const nb = unionBoxes([b, it]);
