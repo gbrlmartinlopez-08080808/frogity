@@ -17,8 +17,8 @@ import { escapeHtml } from '../sanitize';
 
 export type LBlock =
   | { t: 'h'; level: number; html: string; page: number; sec?: boolean; toc?: boolean }
-  | { t: 'p'; html: string; page: number; cont?: boolean; sec?: boolean; cap?: boolean; toc?: boolean; code?: boolean; lvl?: number }
-  | { t: 'li'; html: string; page: number }
+  | { t: 'p'; html: string; page: number; cont?: boolean; sec?: boolean; cap?: boolean; toc?: boolean; code?: boolean; lvl?: number; q?: boolean }
+  | { t: 'li'; html: string; page: number; lvl?: number }
   | { t: 'img'; blob: Blob; w: number; h: number; em: number; mask: boolean; kind: 'math' | 'figure' | 'table' | 'line' | 'scan'; page: number; alt?: string; num?: string; ref?: boolean; unread?: boolean }
   | { t: 'page'; page: number }
   | { t: 'inl'; id: string; blob: Blob; em: number; hem: number; dem: number };
@@ -34,6 +34,8 @@ interface Item {
   font: string;
   math: boolean;
   bold: boolean;
+  /** the colour it is printed in, when that is a colour (not black, grey or white) */
+  color?: string;
   italic: boolean;
   big: boolean; // big operator font (cmex)
   frag?: boolean; // stacked piece of inline math (numerator, limit, radical sign)
@@ -56,15 +58,17 @@ type Elem =
 
 const MATH_FONT = /(\w*Math(?!ematica)\w*|CMMI|CMSY|CMEX|MSAM|MSBM|EUFM|EUSM|EURM|EUEX|RSFS|STIXMath|STIXGeneral|STIXSize|LMMath|LatinModernMath|XITSMath|Cambria\s*Math|CambriaMath|Asana|esint|wasy|stmary|txsy|txmi|pxsy|pxmi|MTSY|MTMI|MathematicalPi|Symbol|TeXGyre\w*Math|NewCMMath|Euclid|rtxmi|zxmi|ntxmi|ntxsy|cmmib|cmbsy)/i;
 const BIG_FONT = /(CMEX|EUEX|STIXSize|esint|txex|pxex)/i;
-const BOLD_FONT = /(Bold|CMBX|CMB\d|Black|Heavy|Semibold|SemiBold|Demi|Medi\b|,B\b|-B$|\.B$)/i;
+const BOLD_FONT = /(Bold|CMBX|CMB\d|Black|Heavy|Semibold|SemiBold|Demi|-Medi(?!um)|Medi\b|,B\b|-B$|\.B$|-BI$)/i;
 const MONO_FONT = /(Courier|Mono|CMTT|Consol|Inconsolata|Menlo|Typewriter|SFTT|LMMono|SourceCodePro|FiraCode|Lucida ?Console|Monaco|NimbusMon|TeXGyreCursor)/i;
 /** "Figure 3:", "Fig. 2.", "TABLE 1.", "Abbildung 1.4:", "Tabla 2 –" … at the start of a line */
 const CAPTION = /^(fig(ure)?s?\.?|tables?|tab\.|abbildung|abb\.|tabelle|figura|tabla|gr[aá]fico|cuadro|tableau|chart|exhibit|plate|l[aá]mina|scheme|algorithm|listing)\s*([0-9]+|[IVXLC]+)([.:\-–]\d+)*[a-z]?\s*([.:–—|-]|\s[A-Z(])/i;
 const CONTENTS_TITLE = /^(contents|table of contents|index|[ií]ndice( general)?|sumario|contenidos?|inhalt|inhaltsverzeichnis|table des mati[eè]res|sommaire|indice generale|sommario|conte[uú]do|sum[aá]rio)$/i;
 /** an entry of a list of contents: its words, then dot leaders or space, then a page number (arabic or roman) */
 const TOC_ROW = /^(.{2,140}?)(?:\s*(?:\.\s?){3,}|\s*[·…]{2,}\s*|\s+)(\d{1,4}|[ivxlc]{1,6})$/i;
-const allBoldRow = (r: Row) => r.items.every((it) => it.bold || !/[A-Za-z]/.test(it.str));
-const ITALIC_FONT = /(Italic|Oblique|CMTI|CMSL|-It\b|-Ital|,I\b)/i;
+/** a part every paper and book names the same way, when it stands alone on its line */
+const KNOWN_PART = /^((\d{1,2}|[IVX]{1,4})\.?\s+)?(abstract|summary|r[ée]sum[ée]|resumen|zusammenfassung|riassunto|introduction|introducci[óo]n|einleitung|conclusions?|conclusiones|schlussfolgerungen?|references|bibliography|bibliograf[íi]a|literatur(verzeichnis)?|r[ée]f[ée]rences|acknowledge?ments?|agradecimientos|remerciements|danksagung(en)?|appendix|appendices|anexos?|annexe|anhang|related work|discussion|results|methods|methodology|materials and methods|background|preface|pr[ée]face|prefacio|vorwort|foreword|prologue|pr[óo]logo|epilogue|ep[íi]logo|glossary|notes|keywords|index terms|table of contents|contents)\s*[.:]?$/i;
+const allBoldRow = (r: Row) => r.items.every((it) => it.bold || !/\p{L}/u.test(it.str));
+const ITALIC_FONT = /(Italic|Oblique|CMTI|CMSL|CMBXTI|-It\b|Ital|Kursiv|,I\b|-BI$|-I$)/i;
 const MATH_CHARS = /[∑∏∫∮√∞≤≥≠≈≡∈∉⊂⊃⊆⊇∪∩∀∃∂∇±∓×÷→←↔⇒⇐⇔↦∝∼≃≅⊕⊗⊥∥∠⟨⟩‖αβγδεζηθικλμνξπρστυφχψωΓΔΘΛΞΠΣΥΦΨΩϵϑϕϱ∘·⋅∗†‡ℓℝℕℤℚℂ𝔼\u{1D400}-\u{1D7FF}]/u;
 
 export interface LiquidProgress {
@@ -92,6 +96,7 @@ export async function pdfToLiquid(
   try {
     // Prime body size from a couple of pages so page 1 (title page) does not skew it.
     await primeBodySize(pdf, ctx);
+    await findFurniture(pdf, ctx).catch(() => {});
     let prevEnd: number | undefined;
     let prevOpen = false;
     for (let i = 1; i <= pdf.numPages; i++) {
@@ -153,13 +158,175 @@ interface DocCtx {
   sizeHist: Map<number, number>; // font size (pt, rounded to .5) -> chars
   seenMargins: Map<string, number>;
   bodyFh: number; // pt
+  /** lines that come back at the head or foot of page after page (running heads, footers), as `furnitureKey`s */
+  furniture?: Set<string>;
+  /** where the page numbers are printed: 'top', 'bottom' */
+  pageNumbers?: Set<string>;
+}
+
+const CP1252_HIGH = '€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008DŽ\u008F\u0090‘’“”•–—˜™š›œ\u009DžŸ';
+let cp1251: TextDecoder | null = null;
+/** Text whose bytes were Windows-1251 (Cyrillic) but were read as Windows-1252, put back as it was written. */
+function fromCp1251(s: string): string {
+  const bytes: number[] = [];
+  for (const ch of s) {
+    const c = ch.charCodeAt(0);
+    if (c < 0x80 || (c >= 0xa0 && c <= 0xff)) bytes.push(c);
+    else {
+      const k = CP1252_HIGH.indexOf(ch);
+      if (k < 0) return s;
+      bytes.push(0x80 + k);
+    }
+  }
+  try {
+    cp1251 ??= new TextDecoder('windows-1251');
+    return cp1251.decode(new Uint8Array(bytes));
+  } catch {
+    return s;
+  }
+}
+
+/** A line of a page's head or foot, reduced so that the same running head matches on every page ("12  Chapter One" ~ "14
+ * Chapter One") */
+const furnitureKey = (t: string) =>
+  t
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^\p{L}]+/gu, '');
+/** a running head's page number written into its own text ("Preface xv", "12 The Little Prince"): the text and the number */
+const ROMAN: Record<string, number> = { i: 1, v: 5, x: 10, l: 50, c: 100, d: 500, m: 1000 };
+const romanValue = (r: string) => {
+  let v = 0;
+  const t = r.toLowerCase();
+  for (let k = 0; k < t.length; k++) {
+    const a = ROMAN[t[k]];
+    const b = ROMAN[t[k + 1]] ?? 0;
+    v += a < b ? -a : a;
+  }
+  return v;
+};
+const splitHeadNumber = (t: string): { text: string; n?: number } => {
+  const m = /^(.*\S)\s+(\d{1,4}|[ivxlcdm]{1,7})$/i.exec(t) ?? /^(\d{1,4}|[ivxlcdm]{1,7})\s+(\S.*)$/i.exec(t);
+  if (!m) return { text: t };
+  const [num, text] = /^(\d{1,4}|[ivxlcdm]{1,7})$/i.test(m[2]) && !/^(\d{1,4}|[ivxlcdm]{1,7})$/i.test(m[1]) ? [m[2], m[1]] : [m[1], m[2]];
+  return { text, n: /^\d+$/.test(num) ? Number(num) : romanValue(num) };
+};
+const PAGE_NO = /^(\d{1,4}|[ivxlcdm]{1,7}|(page|p\.|pag\.|página|seite|s\.)\s*\d{1,4}(\s*(of|de|von|\/)\s*\d{1,4})?|\d{1,4}\s*(\/|of|de)\s*\d{1,4}|[–—-]\s*\d{1,4}\s*[–—-])$/i;
+
+/**
+ * Before the pages are read: the lines a book repeats at the head or foot of its pages (its title, the chapter's name, the
+ * author, the journal) and where it prints its page numbers. Read from the text alone, quickly, so that they are left out of
+ * every page — the first included, which page-by-page reading cannot know about yet.
+ */
+async function findFurniture(pdf: PDFDocumentProxy, ctx: DocCtx) {
+  const n = pdf.numPages;
+  const step = Math.max(1, Math.floor(n / 120));
+  const pagesOf = new Map<string, Set<number>>();
+  const numbers = { top: 0, bottom: 0 };
+  const numbered = new Set<string>();
+  const numsOf = new Map<string, [number, number][]>();
+  let sampled = 0;
+  for (let i = 1; i <= n; i += step) {
+    let page: PDFPageProxy;
+    try {
+      page = await pdf.getPage(i);
+    } catch {
+      continue;
+    }
+    const vp = page.getViewport({ scale: 1 });
+    const tc = await page.getTextContent().catch(() => null);
+    page.cleanup();
+    if (!tc) continue;
+    sampled++;
+    const lines = new Map<number, { x: number; s: string; h: number }[]>();
+    const all = tc.items.map((it) => ('str' in it ? it.str : '')).join('');
+    const ln = (all.match(/\p{L}/gu) ?? []).length;
+    const moji = ln > 40 && (all.match(/[\u00C0-\u00FF]/g) ?? []).length > ln * 0.5;
+    for (const it of tc.items) {
+      if (!('str' in it) || !it.str.trim()) continue;
+      const y = Math.round(it.transform[5] / 3);
+      const h = Math.hypot(it.transform[2], it.transform[3]);
+      (lines.get(y) ?? lines.set(y, []).get(y)!).push({ x: it.transform[4], s: moji ? fromCp1251(it.str) : it.str, h });
+    }
+    const seenHere = new Set<string>();
+    let numTop = false;
+    let numBottom = false;
+    // (only the two lines nearest the page's top edge and its foot: a head or footer is never further in — code or a list near the
+    // top of many pages is not one)
+    const ys = [...lines.keys()].sort((a, b) => a - b);
+    const edge = new Set([...ys.slice(0, 2), ...ys.slice(-2)]);
+    for (const [y, parts] of lines) {
+      if (!edge.has(y)) continue;
+      const yy = (y * 3) / vp.height; // from the foot of the page
+      // (a book's head sits a little lower than a paper's: anything in the top sixth or the bottom seventh counts)
+      const zone = yy > 0.83 ? 'top' : yy < 0.14 ? 'bottom' : '';
+      if (!zone) continue;
+      // (a page number often shares its line with the running head, at the other end of it: each is counted on its own)
+      const sorted = parts.sort((a, b) => a.x - b.x);
+      const words = sorted.filter((p) => !PAGE_NO.test(p.s.trim()));
+      if (words.length < sorted.length) {
+        if (zone === 'top') numTop = true;
+        else numBottom = true;
+      }
+      const text = words
+        .map((p) => p.s)
+        .join(' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (!text) continue;
+      const big = Math.max(...parts.map((p) => p.h)) > ctx.bodyFh * 1.15;
+      if (PAGE_NO.test(text)) {
+        if (zone === 'top') numTop = true;
+        else numBottom = true;
+        continue;
+      }
+      // (a running head with its page number in it: "12   The Little Prince")
+      const k = zone + ':' + furnitureKey(text);
+      // (or written into its text, "Preface xv": the head is the words, known by the number that moves on with the pages)
+      const split = splitHeadNumber(text);
+      if (split.n != null && furnitureKey(split.text).length >= 3) {
+        const k2 = zone + ':' + furnitureKey(split.text);
+        (numsOf.get(k2) ?? numsOf.set(k2, []).get(k2)!).push([i, split.n]);
+      }
+      if (words.length < sorted.length) numbered.add(k);
+      // (a head set larger than the text is still one when it carries the page number: "Глава 21. Транзакции   679")
+      if (furnitureKey(text).length < 3 || (big && words.length === sorted.length) || seenHere.has(k)) continue;
+      seenHere.add(k);
+      (pagesOf.get(k) ?? pagesOf.set(k, new Set()).get(k)!).add(i);
+    }
+    if (numTop) numbers.top++;
+    if (numBottom) numbers.bottom++;
+  }
+  // (twice is enough for a line printed beside the page number — a section's running head lasts only as long as the section)
+  const need = sampled <= 8 ? 2 : 3;
+  ctx.furniture = new Set([...pagesOf].filter(([k, p]) => p.size >= (numbered.has(k) ? 2 : need)).map(([k]) => k));
+  // a number that rises page for page with the pages ("Preface xv" on one page, "Preface xvii" two pages on) is a page number
+  for (const [k, ns] of numsOf) {
+    const steps = ns.filter(([p, n], a) => ns.some(([p2, n2], b) => b > a && p2 !== p && n2 - n === p2 - p)).length;
+    if (steps >= 1) ctx.furniture.add(k);
+  }
+  ctx.pageNumbers = new Set((['top', 'bottom'] as const).filter((z) => numbers[z] >= Math.max(2, sampled * 0.3)));
 }
 
 async function primeBodySize(pdf: PDFDocumentProxy, ctx: DocCtx) {
-  const n = Math.min(pdf.numPages, 4);
-  for (let i = 1; i <= n; i++) {
-    const page = await pdf.getPage(i);
-    const tc = await page.getTextContent();
+  // the text's own size, from pages across the whole book (its first pages — a title page, the small print of a copyright page —
+  // are no guide)
+  const n = pdf.numPages;
+  const pick = new Set<number>();
+  for (let i = 1; i <= Math.min(n, 4); i++) pick.add(i);
+  const step = Math.max(1, Math.floor(n / 14));
+  for (let i = 1; i <= n && pick.size < 18; i += step) pick.add(i);
+  for (const i of [...pick].sort((a, b) => a - b)) {
+    let page: PDFPageProxy;
+    try {
+      page = await pdf.getPage(i);
+    } catch {
+      continue;
+    }
+    const tc = await page.getTextContent().catch(() => null);
+    page.cleanup();
+    if (!tc) continue;
     for (const it of tc.items) {
       if (!('str' in it) || !it.str.trim()) continue;
       const fh = Math.hypot(it.transform[2], it.transform[3]);
@@ -190,13 +357,34 @@ async function processPage(page: PDFPageProxy, pageNo: number, ctx: DocCtx): Pro
   const H = canvas.height;
   await slice();
   const tc = await page.getTextContent();
-  const body = ctx.bodyFh * S; // body font height in canvas px
+  // body font height in canvas px. (A page whose text is plainly set at another size — a book scanned two pages to a sheet at
+  // another scale, a part in other type — is read by its own size: its ordinary lines are not titles.)
+  let bodyPt = ctx.bodyFh;
+  {
+    const hist = new Map<number, number>();
+    let all = 0;
+    for (const it of tc.items) {
+      if (!('str' in it) || !it.str.trim()) continue;
+      const k = Math.round(Math.hypot(it.transform[2], it.transform[3]) * 2) / 2;
+      hist.set(k, (hist.get(k) ?? 0) + it.str.length);
+      all += it.str.length;
+    }
+    const m = modeOf(hist);
+    if (m && all >= 500 && (hist.get(m) ?? 0) >= all * 0.6 && Math.abs(m / ctx.bodyFh - 1) > 0.2) bodyPt = m;
+  }
+  const body = bodyPt * S;
 
   // ---------- 1. text items ----------
   const items: Item[] = [];
   const rotated: { x0: number; x1: number; top: number; bot: number }[] = [];
-  for (const raw of tc.items) {
-    if (!('str' in raw)) continue;
+  // Cyrillic stored without its encoding comes out as Latin letters with accents ("Òû îòñòàëà" for "Ты отстала"): read again as
+  // the Windows Cyrillic code page it was written in
+  const pageText = tc.items.map((it) => ('str' in it ? it.str : '')).join('');
+  const lettersN = (pageText.match(/\p{L}/gu) ?? []).length;
+  const mojibake = lettersN > 40 && (pageText.match(/[\u00C0-\u00FF]/g) ?? []).length > lettersN * 0.5;
+  for (const raw0 of tc.items) {
+    if (!('str' in raw0)) continue;
+    const raw = mojibake ? { ...raw0, str: fromCp1251(raw0.str) } : raw0;
     if (!raw.str || !raw.str.trim()) continue;
     if (/^!+$/.test(raw.str.trim()) && raw.str.length <= 3) continue; // a lone "!" is how some PDF makers store a blank
     const tx = pdfjs.Util.transform(viewport.transform, raw.transform) as number[];
@@ -240,13 +428,16 @@ async function processPage(page: PDFPageProxy, pageNo: number, ctx: DocCtx): Pro
 
   // Some PDFs draw every word twice (a shadow, a fake bold, an invisible copy left by a converter): keep one of each.
   dedupeItems(items);
+  // (a typewritten page: nearly all its text in a typewriter face — not a page of code between paragraphs)
+  const charsIn = (f: (it: Item) => boolean) => items.reduce((a, it) => a + (!it.math && f(it) ? it.str.replace(/\s/g, '').length : 0), 0);
+  const monoBody = charsIn((it) => MONO_FONT.test(it.font)) >= charsIn(() => true) * 0.85;
   // Numbered lines (a court transcript's 1–25, a legal pleading's margin, a listing's line numbers): the numbers stand in a column
   // of their own at the edge, one a line, counting up. They are not part of the text.
   {
     const nums = items.filter((it) => /^\d{1,3}$/.test(it.str.trim()));
     const byX = new Map<number, Item[]>();
     for (const it of nums) {
-      const k = Math.round(it.x1 / (ctx.bodyFh * S * 1.2));
+      const k = Math.round(it.x1 / (body * 1.2));
       byX.set(k, [...(byX.get(k) ?? []), it]);
     }
     for (const col of byX.values()) {
@@ -284,6 +475,41 @@ async function processPage(page: PDFPageProxy, pageNo: number, ctx: DocCtx): Pro
   const ink = new Uint8Array(gw * gh); // 1 = ink, 2 = text
   const cx = canvas.getContext('2d')!;
   const img = cx.getImageData(0, 0, W, H).data;
+  // the colour each piece of text is printed in: the inked pixels inside it, the darkest of them (anti-aliasing lightens the edges)
+  for (const it of items) {
+    if (it.math) continue;
+    const x0 = Math.max(0, Math.floor(it.x0));
+    const x1 = Math.min(W - 1, Math.ceil(it.x1));
+    const y0 = Math.max(0, Math.floor(it.top + (it.bot - it.top) * 0.15));
+    const y1 = Math.min(H - 1, Math.ceil(it.bot - (it.bot - it.top) * 0.15));
+    let n = 0;
+    let rs = 0;
+    let gs = 0;
+    let bs = 0;
+    const step = Math.max(1, Math.round((x1 - x0) / 120));
+    for (let y = y0; y <= y1; y += 2)
+      for (let x = x0; x <= x1; x += step) {
+        const q = (y * W + x) * 4;
+        const r0 = img[q];
+        const g0 = img[q + 1];
+        const b0 = img[q + 2];
+        if (r0 + g0 + b0 > 560) continue; // paper
+        if (Math.max(r0, g0, b0) - Math.min(r0, g0, b0) < 50 && r0 + g0 + b0 < 300) {
+          n -= 0.5; // black ink pulls towards "not coloured"
+          continue;
+        }
+        n++;
+        rs += r0;
+        gs += g0;
+        bs += b0;
+      }
+    if (n < 6) continue;
+    const r1 = Math.round(rs / n);
+    const g1 = Math.round(gs / n);
+    const b1 = Math.round(bs / n);
+    if (Math.max(r1, g1, b1) - Math.min(r1, g1, b1) < 60) continue;
+    it.color = '#' + [r1, g1, b1].map((v) => v.toString(16).padStart(2, '0')).join('');
+  }
   let inkCells = 0;
   for (let gy = 0; gy < gh; gy++) {
     const y0 = gy * C;
@@ -431,7 +657,14 @@ async function processPage(page: PDFPageProxy, pageNo: number, ctx: DocCtx): Pro
   const patches = mergeOverlapping(
     comps.filter((c) => c.x1 - c.x0 > W * 0.18 && c.bot - c.top > C * 2.2).map((c) => ({ x0: c.x0, x1: c.x1, top: c.top - lead, bot: c.bot + lead })),
   ).map((c) => ({ ...c, top: Math.max(0, c.top + lead), bot: Math.min(H, c.bot - lead) }));
-  const writing = patches.filter((f) => looksLikeWriting(img, W, f)).reduce((a, f) => a + (f.x1 - f.x0) * (f.bot - f.top), 0);
+  // (a shaded box or a ruled table with real text in it — code, a note, cells — is typed text on a background, not a picture of
+  // writing: the page is read as text)
+  const typedIn = (f: Box) => {
+    let a = 0;
+    for (const it of items) if (it.x1 > f.x0 && it.x0 < f.x1 && it.bot > f.top && it.top < f.bot) a += (Math.min(it.x1, f.x1) - Math.max(it.x0, f.x0)) * (Math.min(it.bot, f.bot) - Math.max(it.top, f.top));
+    return a / Math.max(1, (f.x1 - f.x0) * (f.bot - f.top));
+  };
+  const writing = patches.filter((f) => typedIn(f) < 0.12 && looksLikeWriting(img, W, f)).reduce((a, f) => a + (f.x1 - f.x0) * (f.bot - f.top), 0);
   // (a typed page with one screenshot in it keeps its typed text: the screenshot is looked at later on its own)
   const typed = items.reduce((a, i) => a + (i.x1 - i.x0) * (i.bot - i.top), 0);
   if (writing > pageArea * 0.08 && writing > typed * 0.6) {
@@ -448,6 +681,25 @@ async function processPage(page: PDFPageProxy, pageNo: number, ctx: DocCtx): Pro
   const fused = mergeOverlapping(tables.map((t) => ({ ...t, top: t.top - body * 0.5, bot: t.bot + body * 0.5 }))).map((t) => ({ ...t, top: t.top + body * 0.5, bot: t.bot - body * 0.5 }));
   tables.length = 0;
   tables.push(...fused);
+  // A box shaded behind lines in a typewriter face is a block of code (or a terminal session): its lines are text, kept as code,
+  // not a picture
+  const codeBoxes: Box[] = [];
+  const monoShare = (f: Box) => {
+    let mono = 0;
+    let all = 0;
+    for (const it of items) {
+      if (!centerIn(it, f)) continue;
+      const n = it.str.replace(/\s/g, '').length;
+      all += n;
+      if (MONO_FONT.test(it.font) || /^\d{1,4}$/.test(it.str.trim())) mono += n;
+    }
+    return all >= 3 ? mono / all : 0;
+  };
+  for (let k = figures.length - 1; k >= 0; k--)
+    if (monoShare(figures[k]) >= 0.7) {
+      codeBoxes.push(figures[k]);
+      figures.splice(k, 1);
+    }
   const figs = mergeOverlapping(figures).filter((f) => {
     const t = tables.find((tb) => intersects(tb, f));
     if (!t) return true;
@@ -458,20 +710,66 @@ async function processPage(page: PDFPageProxy, pageNo: number, ctx: DocCtx): Pro
     ...figs.map((b) => ({ ...b, kind: 'figure' as const })),
     ...tables.map((b) => ({ ...b, kind: 'table' as const })),
   ];
+  // A chart drawn too lightly to be found as a drawing still shows by its labels: four or more rows of nothing but numbers
+  // (ticks "0.1", "2000 4000 6000") close together, with no line of prose among them. Taken as a picture, so its numbers are
+  // not read out as text.
+  {
+    const loose = items.filter((it) => !imgBoxes.some((b) => centerIn(it, b)) && !MONO_FONT.test(it.font));
+    const rs = buildRows(loose, body);
+    const numRow = (r: Row) => {
+      const t = r.items.map((i) => i.str).join(' ').trim();
+      return !!t && t.length <= 60 && (t.match(/\p{L}/gu) ?? []).length <= 2 && /\d/.test(t) && !/[.:;!?]$/.test(t.replace(/\d\.\d/g, ''));
+    };
+    const prose = (r: Row) => r.items.map((i) => i.str).join(' ').split(/\s+/).filter((w) => /\p{L}{3,}/u.test(w)).length >= 4;
+    const nums = rs.filter(numRow).sort((a, b) => a.top - b.top);
+    const groups: Row[][] = [];
+    for (const r of nums) {
+      const g = groups.find((g) => g.some((o) => Math.abs(o.top - r.top) < body * 6 && r.x0 < Math.max(...g.map((q) => q.x1)) + body * 12 && r.x1 > Math.min(...g.map((q) => q.x0)) - body * 12));
+      if (g) g.push(r);
+      else groups.push([r]);
+    }
+    for (const g of groups) {
+      if (g.length < 4) continue;
+      const box = unionBoxes(g);
+      if (box.bot - box.top < body * 4 || box.x1 - box.x0 < body * 6) continue;
+      if (rs.some((r) => prose(r) && r.top > box.top && r.bot < box.bot && r.x0 < box.x1 && r.x1 > box.x0)) continue;
+      if (imgBoxes.some((b) => intersects(b, box))) continue;
+      imgBoxes.push({ ...box, kind: 'figure' });
+    }
+  }
   // Grow figure boxes by the text inside/touching them, then drop that text from the flow.
   const absorbed = new Set<Item>();
+  // a chart's own labels: tick numbers ("10", "-2", "350 400 450"), a lone letter, a unit
+  const tickish = (it: Item) => {
+    const t = it.str.trim();
+    return !!t && t.length <= 40 && (t.match(/\p{L}/gu) ?? []).length <= 2 && !/^(fig|tab)/i.test(t);
+  };
   for (const b of imgBoxes) {
-    for (const it of items) {
-      if (absorbed.has(it)) continue;
-      // small labels (legends, axis ticks) may sit a little outside the drawing
-      const pad = it.fh < body * 0.85 ? body * 1.4 : body * 0.4;
-      const inside = centerIn(it, { x0: b.x0 - pad, x1: b.x1 + pad, top: b.top - pad, bot: b.bot + pad });
-      if (inside) {
-        absorbed.add(it);
-        b.x0 = Math.min(b.x0, it.x0);
-        b.x1 = Math.max(b.x1, it.x1);
-        b.top = Math.min(b.top, it.top);
-        b.bot = Math.max(b.bot, it.bot);
+    if (b.kind !== 'figure') {
+      for (const it of items) {
+        if (absorbed.has(it)) continue;
+        const pad = it.fh < body * 0.85 ? body * 1.4 : body * 0.4;
+        if (centerIn(it, { x0: b.x0 - pad, x1: b.x1 + pad, top: b.top - pad, bot: b.bot + pad })) {
+          absorbed.add(it);
+          Object.assign(b, unionBoxes([b, it]));
+        }
+      }
+      continue;
+    }
+    // grown again and again, so a row of ticks brings in the axis title under it
+    for (let grew = true, round = 0; grew && round < 6; round++) {
+      grew = false;
+      for (const it of items) {
+        if (absorbed.has(it)) continue;
+        // small labels (legends, axis ticks) may sit a little outside the drawing; so may the chart's numbers and its axis titles,
+        // set in a font of their own (not the text's)
+        const pad = it.fh < body * 0.85 ? body * 1.4 : tickish(it) ? body * (it.body ? 1.6 : 2.6) : !it.body && it.str.trim().length < 70 && !/^(fig|tab)/i.test(it.str.trim()) ? body * 1.1 : body * 0.4;
+        if (centerIn(it, { x0: b.x0 - pad, x1: b.x1 + pad, top: b.top - pad, bot: b.bot + pad })) {
+          absorbed.add(it);
+          const nb = unionBoxes([b, it]);
+          if (nb.x0 < b.x0 || nb.x1 > b.x1 || nb.top < b.top || nb.bot > b.bot) grew = true;
+          Object.assign(b, nb);
+        }
       }
     }
   }
@@ -512,7 +810,29 @@ async function processPage(page: PDFPageProxy, pageNo: number, ctx: DocCtx): Pro
   for (const r of rows) segs.push(...splitRow(r, gutters));
 
   // Margin furniture: page numbers and running headers/footers.
+  const lineTops = [...new Set(segs.filter((x) => rowText(x).trim()).map((x) => Math.round(x.top / (body * 0.5))))].sort((a, b) => a - b);
   const keep = segs.filter((s) => {
+    // the book's running heads and footers, and its page numbers, wherever on the page's head or foot they sit (on one of the two
+    // lines nearest the edge)
+    const k = Math.round(s.top / (body * 0.5));
+    const rank = lineTops.indexOf(k);
+    const atEdge = rank >= 0 && (rank < 2 || rank >= lineTops.length - 2);
+    const zone = !atEdge ? '' : s.top < H * 0.17 ? 'top' : s.bot > H * 0.86 ? 'bottom' : '';
+    if (zone) {
+      const t = rowText(s).trim();
+      if ((s.fh < body * 1.15 || (s.fh < body * 1.6 && /^\d{1,4}\s|\s\d{1,4}$/.test(t))) && ctx.furniture?.has(zone + ':' + furnitureKey(t))) return false;
+      const sp = splitHeadNumber(t);
+      if (sp.n != null && s.fh < body * 1.6 && ctx.furniture?.has(zone + ':' + furnitureKey(sp.text))) return false;
+      // (the page's top line, a few words and a page number, over text that carries on a sentence from the page before —
+      // "Preface xv" / "sion of historical consciousness…": a running head, even on a page the first look passed over)
+      if (zone === 'top' && rank === 0 && sp.n != null && sp.text.split(/\s+/).length <= 8 && s.fh < body * 1.3) {
+        const next = segs.find((x) => lineTops.indexOf(Math.round(x.top / (body * 0.5))) === 1);
+        if (next && /^\p{Ll}/u.test(rowText(next).trim())) return false;
+      }
+      if (PAGE_NO.test(t) && ctx.pageNumbers?.has(zone) && s.fh < body * 1.2) return false;
+      // (a running head with its number at one end: "12 · The Little Prince", "Chapter One   13")
+
+    }
     const inMargin = s.top < H * 0.075 || s.bot > H * 0.93;
     if (!inMargin) return true;
     const text = rowText(s).trim();
@@ -537,7 +857,13 @@ async function processPage(page: PDFPageProxy, pageNo: number, ctx: DocCtx): Pro
       const m = TOC_ROW.exec(rowText(r).trim());
       return !!m && /\p{L}{2,}/u.test(m[1]);
     });
-    const nums = entries.map((r) => TOC_ROW.exec(rowText(r).trim())![2]).filter((n) => /^\d+$/.test(n)).map(Number);
+    // (the page numbers stand in a column at the right: a "CHAPTER 1" above each entry is not one of them)
+    const numRight = Math.max(...entries.map((r) => r.x1));
+    const nums = entries
+      .filter((r) => r.x1 > numRight - body * 1.2 && !/^(chapter|cap[ií]tulo|chapitre|kapitel|part|parte|partie|teil|book|section|глава|часть)\s+\S+$/i.test(rowText(r).trim()))
+      .map((r) => TOC_ROW.exec(rowText(r).trim())![2])
+      .filter((n) => /^\d+$/.test(n))
+      .map(Number);
     let rising = 0;
     for (let k = 1; k < nums.length; k++) if (nums[k] >= nums[k - 1]) rising++;
     const ordered = nums.length < 3 || rising >= (nums.length - 1) * 0.7;
@@ -555,18 +881,25 @@ async function processPage(page: PDFPageProxy, pageNo: number, ctx: DocCtx): Pro
           prev = null;
           continue;
         }
-        const m0 = TOC_ROW.exec(t);
+        // (a chapter's label on a line of its own — "CHAPTER 1", "Part Two:" — goes with the title under it, not as an entry
+        // with a page "1")
+        const label = /^(chapter|cap[ií]tulo|chapitre|kapitel|part|par t|parte|partie|teil|book|section|глава|часть)\s+(\d{1,3}|[IVXLC]{1,7}|one|two|three|four|five|six|seven|eight|nine|ten)\s*[:.]?$/i.test(t);
+        const m0 = label ? null : TOC_ROW.exec(t);
         const m = m0 && /\p{L}{2,}/u.test(m0[1]) ? m0 : null;
         const lvl = Math.max(0, Math.min(3, Math.round((r.x0 - left) / (body * 1.4))));
+        const near = !!prev && !!prevRow && r.top - prevRow.bot < body * 1.6;
+        const prevLabel = !!prev && !prev.html.includes('tocn') && /^(chapter|cap[ií]tulo|chapitre|kapitel|part|par t|parte|partie|teil|book|section|глава|часть)\s+\S+\s*[:.]?$/i.test(plainOf(prev.html));
         if (m) {
           const title = m[1].replace(/[\s.·…]+$/, '');
-          if (prev && prevRow && !/\d\s*<\/span>$/.test(prev.html) && r.top - prevRow.bot < body * 0.7) prev.html = prev.html.replace(/<span class="tocn">.*$/, '') + ' ' + escapeHtml(title) + `<span class="tocn">${escapeHtml(m[2])}</span>`;
+          if (prev && prevRow && ((!/\d\s*<\/span>$/.test(prev.html) && r.top - prevRow.bot < body * 0.7) || (prevLabel && near)))
+            prev.html = prev.html.replace(/<span class="tocn">.*$/, '') + (prevLabel && !/:\s*$/.test(plainOf(prev.html)) ? ' · ' : ' ') + escapeHtml(title) + `<span class="tocn">${escapeHtml(m[2])}</span>`;
           else {
             prev = { t: 'p', toc: true, lvl, html: `${escapeHtml(title)}<span class="tocn">${escapeHtml(m[2])}</span>`, page: pageNo };
             out.push(prev);
           }
-        } else if (prev && prevRow && r.top - prevRow.bot < body * 0.7 && /^[\p{Ll}(]/u.test(t)) {
-          prev.html = prev.html.replace(/(<span class="tocn">)/, ' ' + escapeHtml(t) + '$1');
+        } else if (prev && prevRow && ((r.top - prevRow.bot < body * 0.7 && /^[\p{Ll}(]/u.test(t)) || (prevLabel && near && !label))) {
+          if (prev.html.includes('<span class="tocn">')) prev.html = prev.html.replace(/(<span class="tocn">)/, ' ' + escapeHtml(t) + '$1');
+          else prev.html += (prevLabel && !/:\s*$/.test(plainOf(prev.html)) ? ' · ' : ' ') + escapeHtml(t);
         } else {
           // a part title without a page ("Part I", "Anhang"), or a title whose page number is on its next line
           prev = { t: 'p', toc: true, lvl, html: escapeHtml(t), page: pageNo };
@@ -601,6 +934,8 @@ async function processPage(page: PDFPageProxy, pageNo: number, ctx: DocCtx): Pro
     const stops = (l: Line) => {
       const its = l.segs.flatMap((sg) => sg.items).filter((it) => it.str.trim()).sort((x, y) => x.x0 - y.x0);
       const out: number[] = [];
+      // (code set out in columns — a struct's fields and their comments — is code, not a table)
+      if (!monoBody && its.every((it) => MONO_FONT.test(it.font))) return out;
       // (a title's number set apart from its words, "7   Generation confidence", is not a cell; nor is a line in larger type)
       if (l.fh > body * 1.05) return out;
       for (let q = 1; q < its.length; q++) {
@@ -742,17 +1077,20 @@ async function processPage(page: PDFPageProxy, pageNo: number, ctx: DocCtx): Pro
   // Identify display math / complex rows first.
   const lineElems = ordered.filter((e): e is Extract<Elem, { k: 'line' }> => e.k === 'line');
   const isMathRow = new Set<Row>();
+  const monoRow = (r: Row) => !monoBody && r.items.every((it) => MONO_FONT.test(it.font) || !it.str.trim() || /^\d{1,4}$/.test(it.str.trim()));
   for (const e of lineElems) {
     const r = e.row;
+    if (monoRow(r)) continue; // (code is code, however many symbols it has)
     const chars = r.items.reduce((a, i) => a + i.str.replace(/\s/g, '').length, 0);
     const mchars = r.items.reduce((a, i) => a + (i.math || MATH_CHARS.test(i.str) ? i.str.replace(/\s/g, '').length : 0), 0);
     // prose letters: body font, or any non-math text font other than TeX's roman (used for "sin", "softmax" in equations)
-    const bodyLetters = r.items.some((i) => !i.math && /[A-Za-z]{2,}/.test(i.str) && (i.body || !/(^|\+)(CMR\d|CMSS\d|LMRoman|CMU|LMMathRoman)/i.test(i.font)));
+    const bodyLetters = r.items.some((i) => !i.math && /\p{L}{2,}/u.test(i.str) && (i.body || !/(^|\+)(CMR\d|CMSS\d|LMRoman|CMU|LMMathRoman)/i.test(i.font)));
     const anyMath = r.items.some((i) => i.math);
-    const ratio = !bodyLetters && anyMath ? 1 : mchars / Math.max(1, chars);
+    const words = rowText(r).split(/\s+/).filter((w) => /^\p{L}{3,}[.,;:]?$/u.test(w)).length;
+    // a line of five real words is prose, whatever its font (a smaller abstract set in TeX's roman, say)
+    const ratio = !bodyLetters && anyMath && words < 5 ? 1 : mchars / Math.max(1, chars);
     const cb = colBounds.get(e.col)!;
     const colW = cb.r - cb.l;
-    const words = rowText(r).split(/\s+/).filter((w) => /^[A-Za-z]{3,}[.,;:]?$/.test(w)).length;
     const hasBig = r.items.some((i) => i.big);
     const eqNo = /\(\s*\d+(\.\d+)*[a-z]?\s*\)\s*$/.test(rowText(r)) && r.x1 > cb.r - body * 2;
     const stacked = r.items.some((i) => i.frag || (Math.abs(i.base - r.base) > r.fh * 0.45 && i.fh > r.fh * 0.75));
@@ -787,7 +1125,7 @@ async function processPage(page: PDFPageProxy, pageNo: number, ctx: DocCtx): Pro
   let inlN = 0;
   for (const e of lineElems) {
     const r = e.row;
-    if (isMathRow.has(r) || !r.items.some((i) => i.frag)) continue;
+    if (isMathRow.has(r) || !r.items.some((i) => i.frag) || monoRow(r)) continue;
     const clusters: { items: Item[]; box: Box }[] = [];
     for (const seed of r.items.filter((i) => i.frag)) {
       let c = clusters.find((cl) => seed.x0 < cl.box.x1 + r.fh * 0.15 && seed.x1 > cl.box.x0 - r.fh * 0.15);
@@ -842,7 +1180,6 @@ async function processPage(page: PDFPageProxy, pageNo: number, ctx: DocCtx): Pro
   const lineGap = Math.max(0, gaps.length ? gaps[Math.floor(gaps.length / 2)] : body * 0.2);
 
   // Program code: lines in a typewriter face with the marks of code in them ({ } ( ) ; = // …), several together
-  const monoBody = MONO_FONT.test(bodyFont);
   const codeish = new Set<Row>();
   {
     const mono = lineElems.filter((e) => e.row.items.every((it) => MONO_FONT.test(it.font) || !it.str.trim()));
@@ -850,7 +1187,9 @@ async function processPage(page: PDFPageProxy, pageNo: number, ctx: DocCtx): Pro
     if (marked.length >= Math.max(2, mono.length * 0.25)) for (const e of mono) codeish.add(e.row);
   }
   // Walk ordered elements and assemble blocks.
-  let para: { html: string; lastRow: Row; col: number; li: boolean; sec?: boolean; cap?: boolean; code?: boolean; x0?: number } | null = null;
+  let para: { html: string; lastRow: Row; col: number; li: boolean; sec?: boolean; cap?: boolean; code?: boolean; x0?: number; lvl?: number; q?: boolean } | null = null;
+  /** a passage set apart by space alone after a line that ends with a colon ("He remarked:") is a quotation, until the space after it */
+  let inQuote = false;
   /** the heading just written runs on to the next line ("2 Mannigfaltigkeiten und / Simplizialkomplexe") */
   let headRunsOn = false;
   let pendingSec = false;
@@ -859,8 +1198,9 @@ async function processPage(page: PDFPageProxy, pageNo: number, ctx: DocCtx): Pro
   const deferred: LBlock[] = [];
   const flushPara = () => {
     if (para) {
-      const html = para.html.trim();
-      if (html) blocks.push(para.li ? { t: 'li', html, page: pageNo } : { t: 'p', html, page: pageNo, ...(para.sec && !para.cap ? { sec: true } : {}), ...(para.cap ? { cap: true } : {}), ...(para.code ? { code: true } : {}) });
+      // (bold or italics that run on from one printed line to the next are one stretch: "</b> <b>" closes up)
+      const html = para.html.trim().replace(/<\/(b|i|sup|sub)>(\s*)<\1>/g, '$2');
+      if (html) blocks.push(para.li ? { t: 'li', html, page: pageNo, ...(para.lvl ? { lvl: para.lvl } : {}) } : { t: 'p', html, page: pageNo, ...(para.sec && !para.cap ? { sec: true } : {}), ...(para.cap ? { cap: true } : {}), ...(para.code ? { code: true } : {}), ...(para.q && !para.cap && !para.code ? { q: true } : {}) });
       para = null;
     }
     if (deferred.length) blocks.push(...deferred.splice(0));
@@ -869,7 +1209,7 @@ async function processPage(page: PDFPageProxy, pageNo: number, ctx: DocCtx): Pro
   const footRows = new Set<Row>();
   for (const e of lineElems) {
     const r = e.row;
-    if (r.fh < body * 0.92 && r.top > H * 0.45 && !isMathRow.has(r) && rowText(r).trim().length > 3) footRows.add(r);
+    if (r.fh < body * 0.92 && r.top > H * 0.45 && !isMathRow.has(r) && !monoRow(r) && rowText(r).trim().length > 3) footRows.add(r);
   }
   // Only keep runs that start with a footnote marker, or that stand apart at the foot of their column (a copyright notice, a
   // "received / accepted" box on a paper's first page): small type below a gap, running to the end of the column.
@@ -902,7 +1242,7 @@ async function processPage(page: PDFPageProxy, pageNo: number, ctx: DocCtx): Pro
   for (const e of lineElems) {
     if (footRows.has(e.row)) continue;
     const r = e.row;
-    if (!(r.fh < body * 0.92 && r.top > H * 0.62)) continue;
+    if (!(r.fh < body * 0.92 && r.top > H * 0.62) || monoRow(r)) continue;
     const prevRow = lineElems.find((x) => x.row !== r && footRows.has(x.row) && r.top - x.row.bot < r.fh && r.top > x.row.top && Math.abs(x.row.x0 - r.x0) < body * 2);
     if (prevRow) footRows.add(r);
   }
@@ -935,7 +1275,7 @@ async function processPage(page: PDFPageProxy, pageNo: number, ctx: DocCtx): Pro
       const t = rowHtml(e.row, body, inlTokens, inlSkip);
       const starts = /^(<sup>)?[\d*†‡§¶]/.test(t);
       if (starts || !footnotes.length) footnotes.push(t);
-      else footnotes[footnotes.length - 1] += (/[A-Za-z]-$/.test(footnotes[footnotes.length - 1]) ? '' : ' ') + t;
+      else footnotes[footnotes.length - 1] += (/\p{L}-$/u.test(footnotes[footnotes.length - 1]) ? '' : ' ') + t;
       continue;
     }
     if (e.k === 'img') {
@@ -949,7 +1289,7 @@ async function processPage(page: PDFPageProxy, pageNo: number, ctx: DocCtx): Pro
           // (a strip tight under the line before is part of the same paragraph)
           const tight = !!para && e.top - lastBottom < body * 0.7 && e.col === lastCol;
           const goesOn = !!para && (tight || !/[.!?:"”»)]$/.test(prevText) || /^[\p{Ll}(]/u.test(words));
-          if (goesOn && para) (para as { html: string }).html += (/[A-Za-z]-$/.test((para as { html: string }).html) ? '' : ' ') + escapeHtml(words);
+          if (goesOn && para) (para as { html: string }).html += (/\p{L}-$/u.test((para as { html: string }).html) ? '' : ' ') + escapeHtml(words);
           else {
             flushPara();
             const row: Row = { items: [], x0: e.x0, x1: e.x1, top: e.top, bot: e.bot, base: e.bot, fh: body };
@@ -985,7 +1325,7 @@ async function processPage(page: PDFPageProxy, pageNo: number, ctx: DocCtx): Pro
       // cut the equation into strips and show parts of it twice)
       const fragment = (row: Row) => {
         const t = rowText(row).trim();
-        return t.length <= 24 && !t.split(/\s+/).some((w) => /^[A-Za-z]{4,}[.,;:]?$/.test(w) && !/^(sin|cos|tan|log|exp|max|min|lim|sup|inf|det|mod)$/i.test(w));
+        return t.length <= 24 && !t.split(/\s+/).some((w) => /^\p{L}{4,}[.,;:]?$/u.test(w) && !/^(sin|cos|tan|log|exp|max|min|lim|sup|inf|det|mod)$/i.test(w));
       };
       while (j < ordered.length) {
         const n = ordered[j];
@@ -1027,7 +1367,12 @@ async function processPage(page: PDFPageProxy, pageNo: number, ctx: DocCtx): Pro
     const labelish = (letters <= 2 && plain.length <= 24) || (rowWords.length >= 3 && rowWords.every((w) => w.replace(/[^\p{L}\p{N}]/gu, '').length <= 2) && !/[.!?]$/.test(plain));
     const firstOnPage = !para && !blocks.some((b) => b.t === 'p' || b.t === 'h' || b.t === 'li');
     const chapterNo = /^(\d{1,3}|[IVXLC]{1,7})\.?$/.test(plain) && firstOnPage;
-    if (labelish && !chapterNo) {
+    // a line of underscores or dots (a form's blank to fill in, a rule typed out): not text
+    if (/^[_.…·\s-]{6,}$/.test(plain)) {
+      lastBottom = r.bot;
+      continue;
+    }
+    if (labelish && !chapterNo && !(monoRow(r) && !/^\d{1,4}$/.test(plain))) {
       const nearFigure = imgBoxes.some((b) => r.bot > b.top - body * 4 && r.top < b.bot + body * 4);
       if (nearFigure || letters <= 2) {
         lastBottom = r.bot;
@@ -1035,16 +1380,25 @@ async function processPage(page: PDFPageProxy, pageNo: number, ctx: DocCtx): Pro
       }
     }
     // program code: a run of lines set in a typewriter font keeps its lines and their indentation
-    const monoChars = r.items.reduce((a, it) => a + (MONO_FONT.test(it.font) ? it.str.replace(/\s/g, '').length : 0), 0);
+    const lineNo = r.items.length > 1 && /^\d{1,4}$/.test(r.items[0].str.trim()) && MONO_FONT.test(r.items[1].font);
+    const monoChars = r.items.reduce((a, it, k) => a + (MONO_FONT.test(it.font) || (k === 0 && lineNo) ? it.str.replace(/\s/g, '').length : 0), 0);
+    const inCodeBox = codeBoxes.some((c) => centerIn(r, c));
     // (a typewritten page — a transcript, a filing — is set in a typewriter face throughout: that is its text, not code)
-    const isCode = !monoBody && codeish.has(r) && monoChars >= Math.max(3, plain.replace(/\s/g, '').length * 0.8) && (para?.code || lineElems.some((o) => o.row !== r && o.col === e.col && Math.abs(o.row.top - r.bot) < body * 1.6 && o.row.items.every((it) => MONO_FONT.test(it.font) || !it.str.trim())));
+    const plainLen = plain.replace(/\s/g, '').length;
+    const monoOnly = monoChars >= Math.max(1, plainLen * 0.8);
+    const monoNear = lineElems.some((o) => o.row !== r && o.col === e.col && Math.abs(o.row.top - r.bot) < body * 1.6 && o.row.items.every((it) => MONO_FONT.test(it.font) || !it.str.trim()));
+    const isCode = (inCodeBox && monoChars >= plainLen * 0.6) || (!monoBody && monoOnly && (codeish.has(r) || !!para?.code || lineNo || monoNear));
     if (isCode) {
       const cw = Math.max(1, r.fh * 0.5);
       if (para && !(para.code && r.top - lastBottom < body * 1.6)) flushPara();
-      if (!para) para = { html: '', lastRow: r, col: e.col, li: false, code: true, x0: r.x0 };
-      const indent = '\u00a0'.repeat(Math.max(0, Math.round((r.x0 - (para.x0 ?? r.x0)) / cw)));
-      para.html += (para.html ? '<br>' : '') + indent + escapeHtml(plain);
-      para.x0 = Math.min(para.x0 ?? r.x0, r.x0);
+      if (!para) para = { html: '', lastRow: r, col: e.col, li: false, code: true, x0: lineNo ? r.items[1].x0 : r.x0 };
+      // (the line's own number, set at the left of a listing, is not part of the code)
+      const src = lineNo ? r.items.slice(1) : r.items;
+      const x0 = lineNo ? r.items[1].x0 : r.x0;
+      const line = rowText({ ...r, items: src });
+      const indent = '\u00a0'.repeat(Math.max(0, Math.round((x0 - (para.x0 ?? x0)) / cw)));
+      para.html += (para.html ? '<br>' : '') + indent + escapeHtml(line);
+      para.x0 = Math.min(para.x0 ?? x0, x0);
       para.lastRow = r;
       lastBottom = r.bot;
       lastCol = e.col;
@@ -1066,7 +1420,7 @@ async function processPage(page: PDFPageProxy, pageNo: number, ctx: DocCtx): Pro
     const cb = colBounds.get(e.col)!;
     const gap = r.top - lastBottom;
     const sizeRatio = r.fh / body;
-    const allBold = r.items.every((it) => it.bold || !/[A-Za-z]/.test(it.str));
+    const allBold = r.items.every((it) => it.bold || !/\p{L}/u.test(it.str));
     // A heading looks like one: it starts with a capital or a number, is short, does not run on (no trailing comma, hyphen or
     // "the"/"a"/"of"…), and does not sit inside a sentence that is still open. A line set a little larger in the middle of a
     // paragraph (common in scanned and newspaper PDFs) is text, not a title.
@@ -1081,7 +1435,8 @@ async function processPage(page: PDFPageProxy, pageNo: number, ctx: DocCtx): Pro
     // a title set over two lines may break after "and" or "of": it is still a title when it is large or numbered and the next
     // line, in the same type, finishes it
     const nextSame = (n: Row | null) => !!n && Math.abs(n.fh - r.fh) < body * 0.1 && n.top - r.bot < r.fh * 0.9 && allBoldRow(n) === allBoldRow(r);
-    const titleLike = /^[\p{Lu}0-9§«“"¿¡(]/u.test(plain) && (!runsOn || ((numbered || sizeRatio > 1.18) && !quoteStart && nWords <= 12)) && nWords <= 16 && plain.length < 120 && !openSentence && !caption && !(quoteStart && nWords > 5);
+    // (a title may begin in lower case when it is a name — a program's, a package's: "dynamo", "aiofiles" — set in bold on its own)
+    const titleLike = (/^[\p{Lu}0-9§«“"¿¡(]/u.test(plain) || (allBold && nWords <= 6 && gap > body * 0.5 && !/[.,;:]$/.test(plain))) && (!runsOn || ((numbered || sizeRatio > 1.18) && !quoteStart && nWords <= 12)) && nWords <= 16 && plain.length < 120 && !openSentence && !caption && !(quoteStart && nWords > 5);
     // a short line on its own, centred in the column, after space: "CHAPTER IV", "Part Two", "XII", "* * *"
     const centred = Math.abs((r.x0 + r.x1) / 2 - (cb.l + cb.r) / 2) < (cb.r - cb.l) * 0.06 && r.x1 - r.x0 < (cb.r - cb.l) * 0.6;
     const marker = /^((chapter|cap[ií]tulo|chapitre|kapitel|capitolo|part|parte|partie|teil|book|libro|livre|section|secci[oó]n|act|acto|scene|escena|prologue|pr[oó]logo|epilogue|ep[ií]logo|introduction|introducci[oó]n|preface|prefacio|pr[eé]face)\b.{0,40}|[IVXLCDM]{1,7}\.?|\d{1,3}\.?)$/i.test(plain);
@@ -1096,20 +1451,38 @@ async function processPage(page: PDFPageProxy, pageNo: number, ctx: DocCtx): Pro
       }
       if (n.k === 'img') break;
     }
-    const belowBold = !!below && below.items.every((it) => it.bold || !/[A-Za-z]/.test(it.str));
+    const belowBold = !!below && below.items.every((it) => it.bold || !/\p{L}/u.test(it.str));
     // (a short headline set tight above its article, whose text starts a sentence of its own, is still a headline)
     const tight = !!below && !belowBold && below.top - r.bot < Math.max(lineGap * 1.8, body * 0.55) && Math.abs(below.fh - body) < body * 0.15;
     const goesOnBelow = !!below && /^[\p{Ll}(,;:]/u.test(rowText(below).trim());
     // a line whose sentence carries on, in the same type, on the next line is part of a paragraph (a pull quote, a bold opening)
-    const sentenceGoesOn = goesOnBelow && !!below && Math.abs(below.fh - r.fh) < body * 0.15 && below.top - r.bot < r.fh * 1.1 && !/[.!?:]$/.test(plain) && !numbered;
+    // (a title in large type may go on in lower case on its next line: that is still the title)
+    // (and a sentence that goes on fills its line: a short line — "Expressions" above "dynamo will help you…" — has ended)
+    const sentenceGoesOn = goesOnBelow && !!below && Math.abs(below.fh - r.fh) < body * 0.15 && below.top - r.bot < r.fh * 1.1 && !/[.!?:]$/.test(plain) && !numbered && (sizeRatio < 1.35 || quoteStart) && r.x1 > cb.r - body * 5;
     const wide = r.x1 > cb.r - body * 4;
     const runsInto = tight && (goesOnBelow || wide) && sizeRatio < 1.35 && !marker;
     const fullWidth = r.x1 > cb.r - body * 1.5 && r.x0 <= cb.l + body * 2.5 && nWords >= 9 && sizeRatio < 1.35;
+    // the authors under a paper's title ("Mahmoud Abdelrahim, Julien M. Hendrickx and W.P.M.H. Heemels"): names, not a title
+    const lastH = [...blocks].reverse().find((b) => b.t !== 'inl');
+    const nameWords = rowWords.filter((w) => !/^(and|und|y|et|e|de|del|van|von|der|den|da|di|du|la|le)$/i.test(w));
+    const byline =
+      pageNo <= 2 &&
+      lastH?.t === 'h' &&
+      ((lastH as { _s?: number })._s ?? 0) > sizeRatio + 0.2 &&
+      /(,|\band\b|&|\bund\b|\by\b|\bet\b|\d,?$|[∗*†‡])/.test(plain) &&
+      nameWords.filter((w) => /^[\p{Lu}][\p{L}.'’-]*[,*∗†‡\d]*$/u.test(w)).length >= nameWords.length * 0.8 &&
+      !/[.:;]$/.test(plain);
+    const capsLine = letters >= 4 && !/\p{Ll}/u.test(plain) && nWords <= 10 && !/[.,;]$/.test(plain);
+    const allItalic = r.items.every((it) => it.italic || !/\p{L}/u.test(it.str));
+    const smallCaps = r.items.some((it) => /CSC|SmallCap|-SC\b|Caps/i.test(it.font) && /\p{L}{3,}/u.test(it.str));
     const isHeading =
       titleLike &&
       !runsInto &&
       !fullWidth &&
       !sentenceGoesOn &&
+      !byline &&
+      // a large line past the first page that breaks off after "and" or "the" is the start of a pull quote, unless it is centred
+      !(runsOn && !numbered && !centred && pageNo > 1 && !marker) &&
       !(labelish && !chapterNo) &&
       // a bold line at the text's own size that ends in a colon, or reads as a sentence, introduces what follows ("Parameters:",
       // "On Windows, you have two options:"): it is a lead-in, not a title
@@ -1117,7 +1490,15 @@ async function processPage(page: PDFPageProxy, pageNo: number, ctx: DocCtx): Pro
       ((sizeRatio > 1.18 && plain.length > 1) ||
         (allBold && plain.length < 80 && !/\.$/.test(plain) && (gap > body * 0.5 || lastCol !== e.col)) ||
         (marker && (centred || gap > body * 1.2 || sizeRatio > 1.05)) ||
-        (centred && sizeRatio > 1.02 && nWords <= 8 && gap > body * 1.2));
+        (centred && sizeRatio > 1.02 && nWords <= 8 && gap > body * 1.2) ||
+        // a line in capitals at the text's own size, centred or numbered, with space above it ("I. INTRODUCTION")
+        (capsLine && (centred || numbered) && gap > body * 0.8 && sizeRatio > 0.9) ||
+        // a numbered line all in italics, on its own ("A. Problem statement")
+        (numbered && allItalic && nWords <= 10 && gap > body * 0.5 && !/[.:]$/.test(plain)) ||
+        // a numbered line, centred or in small capitals, with space above it ("1. Main Results" in a mathematics paper)
+        (numbered && (centred || smallCaps) && nWords <= 14 && gap > body * 0.6 && !/[.:;,]$/.test(plain)) ||
+        // a part every paper and book names the same way, on a line of its own ("Abstract", "References", "Acknowledgements")
+        (KNOWN_PART.test(plain) && (gap > body * 0.4 || lastCol !== e.col || allBold || sizeRatio > 1.05)));
     // "* * *", "⁂", "~": a break between scenes
     if (/^([*·•⁂~#◆◇❧§]\s*){1,5}$/.test(plain) && (centred || plain.length <= 5)) {
       flushPara();
@@ -1140,17 +1521,29 @@ async function processPage(page: PDFPageProxy, pageNo: number, ctx: DocCtx): Pro
         hb._s = sizeRatio;
         blocks.push(hb);
       }
-      headRunsOn = (runsOn || goesOnBelow) && nextSame(below);
+      // (a title set over several lines in the same type — two lines of capitals, a centred title broken in two — is one title)
+      const belowText = below ? rowText(below).trim() : '';
+      const capsBelow = !!below && !/\p{Ll}/u.test(belowText) && /\p{Lu}{3,}/u.test(belowText);
+      // (a full line is centred too: a title's next line is a short one)
+      const centredBelow = !!below && Math.abs((below.x0 + below.x1) / 2 - (cb.l + cb.r) / 2) < (cb.r - cb.l) * 0.06 && below.x1 - below.x0 < (cb.r - cb.l) * 0.85;
+      headRunsOn = nextSame(below) && !/[.!?:]$/.test(plain) && (runsOn || goesOnBelow || (capsLine && capsBelow) || (centred && centredBelow && pageNo <= 2)) && nWords + belowText.split(/\s+/).length <= 30;
       lastBottom = r.bot;
       lastCol = e.col;
       continue;
     }
 
     // a whole line in bold inside ordinary text (a run-in first line, a line the page set apart) reads as ordinary text
-    const textHtml = allBold && !belowBold && plain.split(/\s+/).length > 3 ? text.replace(/<\/?b>/g, '') : text;
+    // the text keeps the type it is printed in: bold stays bold, italics stay italic (only titles are made titles)
+    const textHtml = text;
     // a bullet or "a)", "iv.", "12." — never the end of a word broken over the line before ("grown- / up. I have")
-    const prevEndsHyphen: boolean = !!para && /[A-Za-z]-$/.test(rowText((para as { lastRow: Row }).lastRow).trim());
-    const bullet: boolean = /^([•●◦▪‣∙·\-–—*]\s|\(?([a-z]|[ivx]{1,4}|\d{1,2})[.)]\s)/i.test(plain) && r.x0 <= cb.l + body * 3 && !prevEndsHyphen;
+    const prevEndsHyphen: boolean = !!para && /\p{L}-$/u.test(rowText((para as { lastRow: Row }).lastRow).trim());
+    // (a capital with a full stop is an initial — "N. We denote", "J. Smith" — not a list's letter; "A)" and "(A)" are)
+    // (a dash before a quotation mark opens a speech — "- “Ты отстала…”" — not a list's item)
+    // (nor a number in the middle of a sentence that turned over the line: "These include: 1) optimal, 2) the modified, / 3) the window…")
+    const midSentence: boolean =
+      !!para && /^\(?(\p{Ll}|\d{1,2})\)/u.test(plain) && /[,\p{L}\d]$/u.test(rowText((para as { lastRow: Row }).lastRow).trim()) && (para as { lastRow: Row }).lastRow.x1 > cb.r - body * 2.5;
+    const bullet: boolean = !midSentence && !/^[-–—]\s*[“«"„]/.test(plain) && (/^([•●◦▪‣∙·○■□➢➤►▸✓✔\-–*]\s|\(?([a-z]|[ivx]{1,4}|\d{1,2})[.)]\s|\(?[A-Z]\)\s|\([A-Z]\.?\)\s)/.test(plain) || /^[IVX]{1,4}\.\s/.test(plain)) && r.x0 <= cb.l + body * 3 && !prevEndsHyphen;
+    const speech = /^[-–—―]\s*[“«"„]/.test(plain) || /^[—―]/.test(plain);
     let newPara = !para || caption;
     if (para && !caption && para.cap) {
       const prev = para.lastRow;
@@ -1182,16 +1575,43 @@ async function processPage(page: PDFPageProxy, pageNo: number, ctx: DocCtx): Pro
         if (newPara && open && !bullet && !fromHeader && Math.abs(r.fh - prev.fh) <= body * 0.15 && gap < body * 2.6 && (!indented || (/[\p{L},]$/u.test(prevText) && gap < Math.max(lineGap * 1.6, body * 0.6)))) newPara = false;
       }
       if (bullet) newPara = true;
+      // dialogue: each speech opens with a dash ("—¿Qué?", "— Oui.") or a quotation mark, on a new line after a finished sentence
+      if (speech && /[.!?…»”"]$/.test(rowText(para.lastRow).trim())) newPara = true;
     }
     if (newPara) {
       flushPara();
       // a wide empty band before a paragraph is a break between sections (or scenes)
-      if (lastBottom > -Infinity && gap > Math.max(body * 2.6, lineGap * 6) && e.col === lastCol) pendingSec = true;
-      para = { html: caption ? text.replace(/<\/?b>/g, '') : textHtml, lastRow: r, col: e.col, li: bullet && !caption, sec: pendingSec && !caption, cap: caption };
+      const wide = lastBottom > -Infinity && gap > Math.max(body * 2.6, lineGap * 6) && e.col === lastCol;
+      const before = blocks[blocks.length - 1];
+      if (wide && inQuote) inQuote = false;
+      else if (wide && !caption && before?.t === 'p' && !before.cap && /:\s*$/.test(plainOf(before.html))) inQuote = true;
+      else if (wide) pendingSec = true;
+      // a paper's "Abstract—" or "Abstract." set in bold or italics at the start of its first paragraph: a title of its own
+      const lead = /^(abstract|summary|r[ée]sum[ée]|resumen|zusammenfassung)\s*[—–:.-]+\s*/i.exec(plain);
+      // (set apart by its type: bold, italics, small capitals, or simply a face of its own)
+      const f0 = r.items[0];
+      if (lead && !caption && f0 && (f0.bold || f0.italic || /CSC|SmallCap|Caps|-SC\b/i.test(f0.font) || (r.items[1] && f0.font !== r.items[1].font))) {
+        blocks.push({ t: 'h', level: 3, html: escapeHtml(lead[1][0].toUpperCase() + lead[1].slice(1).toLowerCase()), page: pageNo, ...(pendingSec ? { sec: true } : {}) });
+        pendingSec = false;
+        // (only the word goes: the bold or italics the paragraph is set in stay with it)
+        const rest = textHtml.replace(/^((?:\s*<[^/>][^>]*>)*)\s*(abstract|summary|r[ée]sum[ée]|resumen|zusammenfassung)\s*((?:<\/[^>]+>\s*)*)[—–:.-]+\s*/i, '$1$3').replace(/<(b|i)>(\s*)<\/\1>/g, '$2');
+        para = { html: rest, lastRow: r, col: e.col, li: false };
+      } else
+        para = {
+          html: caption ? text.replace(/<\/?b>/g, '') : textHtml,
+          lastRow: r,
+          col: e.col,
+          li: bullet && !caption,
+          sec: pendingSec && !caption,
+          cap: caption,
+          q: inQuote && !caption,
+          // (a list inside a list sits further in)
+          lvl: bullet ? Math.max(0, Math.min(3, Math.round((r.x0 - cb.l) / (body * 1.8)))) : 0,
+        };
       pendingSec = false;
     } else if (para) {
       // de-hyphenate
-      if (/[A-Za-z]-$/.test(para.html) && /^[a-z]/.test(plain)) para.html = para.html.slice(0, -1) + textHtml;
+      if (/\p{L}-$/u.test(para.html) && /^\p{Ll}/u.test(plain)) para.html = para.html.slice(0, -1) + textHtml;
       else para.html += ' ' + textHtml;
       para.lastRow = r;
       para.col = e.col;
@@ -1232,6 +1652,15 @@ const ENDS = /[.!?:;"”»)\]…]$/;
  * the next paragraph is put back at its start.
  */
 function tidyBlocks(blocks: LBlock[]) {
+  // a chapter's number set above its title ("3" / "The Return") is one title: "3 The Return"
+  for (let k = blocks.length - 2; k >= 0; k--) {
+    const a = blocks[k];
+    const b = blocks[k + 1];
+    if (a.t === 'h' && b.t === 'h' && /^(\d{1,3}|[IVXLC]{1,7})\.?$/.test(plainOf(a.html)) && plainOf(b.html).length > 2) {
+      blocks[k] = { ...b, html: plainOf(a.html).replace(/\.$/, '') + ' ' + b.html, level: Math.min(a.level, b.level), sec: a.sec || b.sec };
+      blocks.splice(k + 1, 1);
+    }
+  }
   for (let k = blocks.length - 1; k >= 0; k--) {
     const b = blocks[k];
     if (b.t !== 'p' || b.cap || b.toc || b.code || /^<small/.test(b.html)) continue;
@@ -1256,7 +1685,7 @@ function tidyBlocks(blocks: LBlock[]) {
     if (ENDS.test(at) && !url && !address) continue;
     if (a.t === 'h' && (/^(\d{1,2}(\.\d{1,2}){0,3}\.?|[IVXLC]{1,6}\.)\s/.test(at) || at.split(' ').length < 4)) continue;
     if (j === k - 1) {
-      const joined = url ? a.html.replace(/\s+$/, '') + b.html : /[A-Za-z]-$/.test(at) ? a.html.replace(/-\s*$/, '') + b.html : a.html + ' ' + b.html;
+      const joined = url ? a.html.replace(/\s+$/, '') + b.html : /\p{L}-$/u.test(at) ? a.html.replace(/-\s*$/, '') + b.html : a.html + ' ' + b.html;
       blocks[j] = a.t === 'li' ? { t: 'li', html: joined, page: a.page } : { t: 'p', html: joined, page: a.page, ...(a.t === 'p' && a.cont ? { cont: true } : {}), ...(a.sec ? { sec: true } : {}) };
       blocks.splice(k, 1);
       k--;
@@ -1661,8 +2090,10 @@ function mergeFragments(rows: Row[], body: number): Row[] {
   const charsOf = (r: Row) => r.items.reduce((a, it) => a + it.str.trim().length, 0);
   for (let i = 0; i < out.length; i++) {
     const r = out[i];
-    const symbolOnly = !/[A-Za-z0-9]/.test(r.items.map((it) => it.str).join(''));
+    const symbolOnly = !/[\p{L}\p{N}]/u.test(r.items.map((it) => it.str).join(''));
     if (charsOf(r) > 6 && !symbolOnly) continue;
+    // (a brace on a line of its own in program code is a line of the code, not a piece of a formula)
+    if (r.items.every((it) => MONO_FONT.test(it.font) || !it.str.trim())) continue;
     if (!symbolOnly && r.fh > body * 0.95 && !r.items.every((it) => it.math)) continue;
     let best: Row | null = null;
     let bestD = Infinity;
@@ -1724,11 +2155,13 @@ function splitRow(r: Row, gutters: number[]): Row[] {
     cur = [];
   };
   let lastX1 = -Infinity;
+  // (a line of program code keeps its comment at the far right: only a gap between columns divides it)
+  const code = r.items.every((it) => MONO_FONT.test(it.font) || !it.str.trim());
   for (const it of r.items) {
     const eqNo = /^\(\s*\d+(\.\d+)*[a-z]?\s*\)$/.test(it.str.trim());
     // (the gap found between two columns may sit a little to one side of the true gap: a line may end just past it)
     const crossesGutter = gutters.some((g) => lastX1 <= g + r.fh * 0.6 && it.x0 >= g - r.fh * 0.6 && it.x0 > lastX1 + r.fh * 0.15);
-    if (cur.length && (crossesGutter || (!eqNo && it.x0 - lastX1 > Math.max(r.fh * 2.4, 14)))) push();
+    if (cur.length && (crossesGutter || (!eqNo && !code && it.x0 - lastX1 > Math.max(r.fh * 2.4, 14)))) push();
     cur.push(it);
     lastX1 = Math.max(lastX1, it.x1);
   }
@@ -1823,7 +2256,18 @@ function rowText(r: Row): string {
 
 /** TeX draws "≠", "∉" … as a slash (the symbol font's "6") laid over "=", "∈" …: put back as the one sign */
 const NEG: Record<string, string> = { '=': '≠', '∈': '∉', '⊂': '⊄', '⊆': '⊈', '⊃': '⊅', '⊇': '⊉', '≡': '≢', '∼': '≁', '≤': '≰', '≥': '≱', '<': '≮', '>': '≯', '|': '∤', '∃': '∄', '≈': '≉', '≅': '≇', '∥': '∦' };
-const negations = (s: string) => (s.includes('\uE006') ? s.replace(/\uE006\s*(&lt;|&gt;|.)?/g, (_, c?: string) => (c ? NEG[c === '&lt;' ? '<' : c === '&gt;' ? '>' : c] ?? '/' + c : '/')) : s);
+/** TeX sets an accent apart from its letter ("L´EVY", "Mart´ınez", "c¸a"): put them back together ("LÉVY", "Martínez", "ça") */
+const ACCENT: Record<string, string> = { '´': '\u0301', '`': '\u0300', 'ˆ': '\u0302', '˜': '\u0303', '¨': '\u0308', 'ˇ': '\u030C', '˚': '\u030A', '¸': '\u0327', '˝': '\u030B' };
+const accents = (s: string) =>
+  /[´`ˆ˜¨ˇ˚¸˝]/.test(s)
+    ? s
+        .replace(/([´`ˆ˜¨ˇ˚˝])\s?([A-Za-zıȷ])/g, (_, a: string, l: string) => ((l === 'ı' ? 'i' : l === 'ȷ' ? 'j' : l) + ACCENT[a]).normalize('NFC'))
+        .replace(/([CcSsTt])¸/g, (_, l: string) => (l + ACCENT['¸']).normalize('NFC'))
+    : s;
+const negations = (s0: string) => {
+  const s = accents(s0);
+  return s.includes('\uE006') ? s.replace(/\uE006\s*(&lt;|&gt;|.)?/g, (_, c?: string) => (c ? NEG[c === '&lt;' ? '<' : c === '&gt;' ? '>' : c] ?? '/' + c : '/')) : s;
+};
 
 function rowHtml(r: Row, body: number, tokens?: Map<Item, string>, skip?: Set<Item>): string {
   let s = '';
@@ -1848,7 +2292,7 @@ function rowHtml(r: Row, body: number, tokens?: Map<Item, string>, skip?: Set<It
     if (small && it.base < r.base - r.fh * 0.12) tag = 'sup';
     else if (small && it.base > r.base + r.fh * 0.08) tag = 'sub';
     else if (it.bold && !it.math) tag = 'b';
-    else if ((it.italic || (it.math && /^[A-Za-z]+$/.test(it.str.trim()))) && /[A-Za-z]/.test(it.str)) tag = 'i';
+    else if ((it.italic || (it.math && /^[A-Za-z]+$/.test(it.str.trim()))) && /\p{L}/u.test(it.str)) tag = 'i';
     const needSpace = s && it.x0 - lastX1 > it.fh * 0.12 && !it.str.startsWith(' ');
     if (tag !== open) {
       close();
@@ -1858,7 +2302,7 @@ function rowHtml(r: Row, body: number, tokens?: Map<Item, string>, skip?: Set<It
         open = tag;
       }
     } else if (needSpace && !s.endsWith(' ')) s += ' ';
-    s += escapeHtml(it.str);
+    s += it.color ? `<span class="tc" style="--tc:${it.color}">${escapeHtml(it.str)}</span>` : escapeHtml(it.str);
     lastX1 = it.x1;
   }
   close();
@@ -1931,7 +2375,7 @@ async function cropBlob(src: HTMLCanvasElement, x: number, y: number, w: number,
 
 export function blocksToHtml(blocks: LBlock[], urls: string[]): string {
   let html = '';
-  let hi = 0;
+  const perPage = new Map<number, number>();
   const inl = new Map<string, string>();
   for (const b of blocks) {
     if (b.t !== 'inl') continue;
@@ -1949,17 +2393,20 @@ export function blocksToHtml(blocks: LBlock[], urls: string[]): string {
         break;
       case 'h': {
         const cls = [b.sec ? 'sec' : '', b.toc ? 'toc-h' : ''].filter(Boolean).join(' ');
-        html += `<h${b.level + 1} id="h-${hi++}" data-page="${b.page}"${cls ? ` class="${cls}"` : ''}>${b.html}</h${b.level + 1}>`;
+        // (named by page, so a page drawn on its own — a book still growing — never repeats another page's names)
+        const k = (perPage.get(b.page) ?? 0) + 1;
+        perPage.set(b.page, k);
+        html += `<h${b.level + 1} id="h${b.page}-${k}" data-page="${b.page}"${cls ? ` class="${cls}"` : ''}>${b.html}</h${b.level + 1}>`;
         break;
       }
       case 'p':
         if (b.toc) html += `<p class="toc" data-page="${b.page}"${b.lvl ? ` style="--l:${b.lvl}"` : ''}>${b.html}</p>`;
         else if (b.code) html += `<p class="code" data-page="${b.page}">${b.html}</p>`;
         else if (b.cap) html += `<p class="cap" data-page="${b.page}">${b.html}</p>`;
-        else html += `<p data-page="${b.page}"${b.cont ? ' class="cont"' : b.sec ? ' class="sec"' : ''}>${b.html}</p>`;
+        else html += `<p data-page="${b.page}"${b.cont ? ` class="cont${b.q ? ' q' : ''}"` : b.sec ? ' class="sec"' : b.q ? ' class="q"' : ''}>${b.html}</p>`;
         break;
       case 'li':
-        html += `<p class="li" data-page="${b.page}">${b.html}</p>`;
+        html += `<p class="li" data-page="${b.page}"${b.lvl ? ` style="--l:${b.lvl}"` : ''}>${b.html}</p>`;
         break;
       case 'img': {
         const url = URL.createObjectURL(b.blob);
@@ -1975,4 +2422,67 @@ export function blocksToHtml(blocks: LBlock[], urls: string[]): string {
     }
   }
   return html;
+}
+
+/**
+ * A list of contents set without page numbers ("Preface / 1. Introduction / 2. The Underlying Assumption …") looks, page by page,
+ * like a run of titles. Seen with the whole book, it is one: three or more titles in a row, nothing between them, most of which
+ * come back later as the titles of the chapters themselves. They become the book's contents (each entry then leads to its
+ * chapter), and are no longer counted among its parts. Changes the blocks in place; run once the whole book is converted.
+ */
+export function markContentsRuns(blocks: LBlock[]): LBlock[] {
+  const squash = (t: string) =>
+    t
+      .toLowerCase()
+      .normalize('NFKD')
+      .replace(/[̀-ͯ]/g, '')
+      .replace(/[^\p{L}\p{N}]+/gu, '');
+  const bare = (t: string) => squash(t.replace(/^\s*(chapter|cap[ií]tulo|chapitre|kapitel|part|parte|teil|глава)?\s*(\d+(\.\d+)*|[IVXLC]+)\.?\s+/i, ''));
+  const textOf = (b: LBlock) => (b.t === 'h' ? plainOf(b.html).trim() : '');
+  const heads = blocks.map((b, i) => ({ b, i })).filter((x) => x.b.t === 'h' && !x.b.toc);
+  for (let s = 0; s < blocks.length; s++) {
+    if (blocks[s].t !== 'h' || (blocks[s] as { toc?: boolean }).toc) continue;
+    // the run: titles one after another (a page turning between them is no break)
+    const run: number[] = [];
+    let k = s;
+    for (; k < blocks.length; k++) {
+      const b = blocks[k];
+      if (b.t === 'page') continue;
+      if (b.t !== 'h' || b.toc) break;
+      // (the list's first entry come again is the book itself starting: "Preface" … "Preface")
+      if (run.some((i) => squash(textOf(blocks[i])) === squash(textOf(b)))) break;
+      run.push(k);
+    }
+    if (run.length < 3) {
+      s = k;
+      continue;
+    }
+    const end = run[run.length - 1];
+    const later = heads.filter((x) => x.i > end);
+    const comesBack = (t: string) => {
+      const n = squash(t);
+      const nb = bare(t);
+      if (n.length < 3) return false;
+      return later.some((x) => {
+        const m = squash(textOf(x.b));
+        if (m === n || (Math.min(m.length, n.length) > 5 && (m.startsWith(n) || n.startsWith(m)))) return true;
+        const mb = bare(textOf(x.b));
+        return mb.length > 3 && mb === nb;
+      });
+    };
+    // (from the first entry that comes back to the last: the book's own title and author above the list stay as they are)
+    const hits = run.filter((i) => comesBack(textOf(blocks[i])));
+    const span = hits.length ? run.slice(run.indexOf(hits[0]), run.indexOf(hits[hits.length - 1]) + 1) : [];
+    if (hits.length >= 3 && hits.length >= Math.ceil(span.length * 0.6)) {
+      for (const i of span) {
+        const b = blocks[i] as Extract<LBlock, { t: 'h' }>;
+        const t = textOf(b);
+        const num = /^\s*(\d{1,2}(?:\.\d{1,2}){0,3})\.?\s/.exec(t);
+        const lvl = num ? Math.min(2, num[1].split('.').length - 1) : 0;
+        blocks[i] = { t: 'p', toc: true, lvl, html: b.html.replace(/<\/?(b|strong)>/g, ''), page: b.page };
+      }
+    }
+    s = k;
+  }
+  return blocks;
 }

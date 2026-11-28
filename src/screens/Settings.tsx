@@ -12,7 +12,7 @@ import { formatSize } from '../lib/library';
 import { FontsSheet } from '../reader/sheets';
 import { About } from './About';
 import { useLang } from '../lib/i18n';
-import { APP_VERSION } from '../lib/config';
+import { APP_VERSION, displayVersion } from '../lib/config';
 import { fontById } from '../lib/fonts';
 import { detectLang, ensureNaturalVoice } from '../lib/voices';
 import { LangChips } from '../ui/LangChips';
@@ -340,7 +340,7 @@ export function Settings({ open, onClose }: { open: boolean; onClose: () => void
             <div className="row-label">{tr("Version")}</div>
             <div className="row-sub">{tr("What's new, and what came before")}</div>
           </div>
-          <span className="ver mono">{APP_VERSION}</span>
+          <span className="ver mono">{displayVersion()}</span>
           <Icon name="right" size={18} />
         </button>
         <button className="row" style={{ width: '100%', textAlign: 'left' }} onClick={() => setAbout(true)}>
@@ -357,7 +357,7 @@ export function Settings({ open, onClose }: { open: boolean; onClose: () => void
           <button className="pill ghost" onClick={() => void import("../lib/samples").then(m => m.addSamples(Date.now())).then(() => toast("Sample books added"))}>{tr("Add optional sample books")}</button><button className="pill ghost" onClick={() => { if (window.confirm("Download a studio reading voice? This may use tens of megabytes. Use Wi-Fi if data is limited.")) void ensureNaturalVoice(s.lang, { force: true }); }}>{tr("Download reading voice")}</button>
         </div>
         <div style={{ textAlign: 'center', padding: '26px 0 10px' }} className="mono muted">
-          <div style={{ fontSize: 11 }}>{tr("frogity ")}{APP_VERSION}{tr(" · free · no ads · no accounts · no tracking")}</div>
+          <div style={{ fontSize: 11 }}>{tr("frogity ")}{displayVersion()}{tr(" · free · no ads · no accounts · no tracking")}</div>
           <div style={{ fontSize: 10.5, marginTop: 6, lineHeight: 1.5 }}>{tr("Your library stays on this phone.")}<br />{tr("Only word lookups, saved links and Ask use the internet.")}</div>
         </div>
       </div>

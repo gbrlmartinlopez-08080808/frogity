@@ -16,6 +16,42 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    v: '8.0.2',
+    date: '2026-11-28',
+    areas: [
+      {
+        dir: 'bookmarks',
+        items: [
+          { file: 'reopen', what: 'A book opens where you left it, in every mode, instead of jumping to the end.' },
+          { file: 'bar', what: 'Your bookmarks sit on the position bar in yellow, the latest one a little larger.' },
+        ],
+      },
+      {
+        dir: 'reading',
+        items: [
+          { file: 'bar', what: 'The position bar moves with you through the book, with a small break where each chapter begins.' },
+          { file: 'finish', what: 'In every mode, Liquid or not, by page or by scroll, a book is finished only when you hold its last page.' },
+        ],
+      },
+      {
+        dir: 'liquid',
+        items: [
+          { file: 'formatting', what: 'Only titles are set as titles. Bold, italic and coloured words stay exactly as the book printed them.' },
+          { file: 'chapters', what: 'Chapters come from the titles in the text, not from the lines of the contents page.' },
+          { file: 'contents', what: 'A book without a list of contents gets one, made from its own chapters, each a link.' },
+          { file: 'lists', what: 'Lists of every kind keep their order and indent, and each line of dialogue starts on its own.' },
+          { file: 'code', what: 'Program code stays code, line by line, with its indentation.' },
+          { file: 'margins', what: 'Running heads and page numbers are left out of the text.' },
+          { file: 'scripts', what: 'Cyrillic and other alphabets, older files with odd encodings, and accented letters all read correctly.' },
+        ],
+      },
+      {
+        dir: 'updates',
+        items: [{ file: 'name', what: 'Each update shows its name over a grainy picture.' }],
+      },
+    ],
+  },
+  {
     v: '8.0.1',
     date: '2026-11-28',
     areas: [

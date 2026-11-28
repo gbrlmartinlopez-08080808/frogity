@@ -316,3 +316,132 @@ test('Liquid: a list of contents stays a list, and its entries and the Contents 
   await page.waitForTimeout(800);
   expect(await topTitle()).toMatch(/Bar/);
 });
+
+// ---- reading: the place is kept, bookmarks show on the bar, the end needs a deliberate pull ----
+const longBook = () =>
+  Array.from({ length: 40 }, (_, c) => `## Chapter ${c + 1}\n\n` + Array.from({ length: 12 }, (_, p) => `Paragraph ${p + 1} of chapter ${c + 1}. ` + 'The river ran slowly past the mill, and the miller watched it. '.repeat(6)).join('\n\n')).join('\n\n');
+
+async function openFresh(page) {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'skip intro', exact: true }).click();
+  await page.evaluate(async () => {
+    const db = await import('/src/lib/db.ts');
+    await db.put('kv', 'tour', 'done');
+    await db.put('kv', 'saves:intro', true);
+  });
+  await page.reload();
+  await page.getByRole('button', { name: 'Add', exact: true }).waitFor();
+}
+const bar = (page) => page.evaluate(() => Number(document.querySelector('.scrub[role=slider]')?.getAttribute('aria-valuenow') ?? -1));
+const clickText = (page, t: string) =>
+  page.evaluate((t) => {
+    const el = [...document.querySelectorAll('button, [role=button], .row')].reverse().find((e) => e.textContent?.trim().startsWith(t) && e.getBoundingClientRect().width);
+    (el as HTMLElement | undefined)?.click();
+    return !!el;
+  }, t);
+const more = (page) => page.evaluate(() => (document.querySelector('.reader button[aria-label="More"]') as HTMLElement | null)?.click());
+
+test('a bookmark shows on the bar, and closing with Back and reopening comes back to the same place', async ({ page }) => {
+  test.setTimeout(90000);
+  await openFresh(page);
+  const id = await page.evaluate(async (text) => (await (await import('/src/lib/library.ts')).importText(text, 'Long book')).id, longBook());
+  await page.reload();
+  await page.getByRole('button', { name: 'Add', exact: true }).waitFor();
+  await page.evaluate(() => ([...document.querySelectorAll('.shelf-row')].find((r) => r.textContent?.includes('Long book')) as HTMLElement | undefined)?.click());
+  await page.locator('.flow p').first().waitFor();
+  await page.waitForTimeout(1200);
+  await page.evaluate(() => {
+    const sc = document.querySelector('.reader-scroll')!;
+    sc.scrollTop = 0.4 * (sc.scrollHeight - sc.clientHeight);
+    sc.dispatchEvent(new Event('scroll'));
+  });
+  await page.waitForTimeout(1200);
+  await page.mouse.click(195, 420);
+  await page.waitForTimeout(500);
+  expect(Math.abs((await bar(page)) - 40)).toBeLessThanOrEqual(2);
+  await more(page);
+  await page.waitForTimeout(400);
+  expect(await clickText(page, 'Bookmark this spot')).toBe(true);
+  await expect(page.locator('.scrub-mark')).toHaveCount(1);
+  // the phone's Back (not the on-screen arrow) saves where the reader is, not where the book was opened
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(1200);
+  const saved = await page.evaluate(async (id) => (await import('/src/lib/store.ts')).getState().docs.find((d) => d.id === id).progress, id);
+  expect(Math.abs(saved - 0.4)).toBeLessThan(0.03);
+  await page.evaluate(() => ([...document.querySelectorAll('.shelf-row')].find((r) => r.textContent?.includes('Long book')) as HTMLElement | undefined)?.click());
+  await page.locator('.flow p').first().waitFor({ state: 'attached' });
+  await page.waitForTimeout(2500);
+  await page.mouse.click(195, 420);
+  await page.waitForTimeout(500);
+  expect(Math.abs((await bar(page)) - 40)).toBeLessThanOrEqual(2);
+  await expect(page.locator('.scrub-mark')).toHaveCount(1);
+  // the chapters are marked along the bar too
+  expect(await page.locator('.scrub-tick').count()).toBeGreaterThan(10);
+});
+
+test('reaching the end finishes nothing; only a pull past it, held, finishes the book', async ({ page }) => {
+  test.setTimeout(90000);
+  await openFresh(page);
+  const id = await page.evaluate(async (text) => (await (await import('/src/lib/library.ts')).importText(text, 'Long book')).id, longBook());
+  await page.reload();
+  await page.getByRole('button', { name: 'Add', exact: true }).waitFor();
+  await page.evaluate(() => ([...document.querySelectorAll('.shelf-row')].find((r) => r.textContent?.includes('Long book')) as HTMLElement | undefined)?.click());
+  await page.locator('.flow p').first().waitFor();
+  await page.waitForTimeout(1500);
+  await page.evaluate(() => {
+    const sc = document.querySelector('.reader-scroll')!;
+    sc.scrollTop = sc.scrollHeight;
+    sc.dispatchEvent(new Event('scroll'));
+  });
+  await page.waitForTimeout(2500);
+  expect(await page.evaluate(async (id) => !!(await import('/src/lib/store.ts')).getState().docs.find((d) => d.id === id)?.finished, id)).toBe(false);
+  const pull = (hold: number) =>
+    page.evaluate(async (hold) => {
+      const sc = document.querySelector('.reader-scroll')!;
+      const t = (y: number) => new Touch({ identifier: 1, target: sc, clientX: 200, clientY: y });
+      const fire = (type: string, y: number) => sc.dispatchEvent(new TouchEvent(type, { touches: type === 'touchend' ? [] : [t(y)], changedTouches: [t(y)], bubbles: true }));
+      fire('touchstart', 700);
+      for (let k = 1; k <= 20; k++) {
+        fire('touchmove', 700 - k * 16);
+        await new Promise((r) => setTimeout(r, 16));
+      }
+      await new Promise((r) => setTimeout(r, hold));
+      fire('touchend', 380);
+    }, hold);
+  await pull(150);
+  await page.waitForTimeout(1000);
+  await expect(page.locator('.reader')).toBeVisible();
+  await pull(1500);
+  await expect(page.locator('.fl-row').first()).toBeVisible({ timeout: 5000 });
+});
+
+test('Liquid: a book without a contents page is given one at its start, each entry leading to its part', async ({ page }) => {
+  test.setTimeout(120000);
+  await openFresh(page);
+  await page.locator('input[type=file][multiple]:not([capture])').setInputFiles([path.join(PDFS, 'tracemonkey.pdf')]);
+  await expect(page.locator('.reader')).toBeVisible({ timeout: 20000 });
+  await page.getByRole('button', { name: 'Got it' }).click({ timeout: 3000 }).catch(() => {});
+  await expect.poll(() => page.evaluate(async () => {
+    const st = (await import('/src/lib/store.ts')).getState();
+    const d = st.docs.find((x) => x.kind === 'pdf');
+    return d ? (await import('/src/lib/db.ts')).get('kv', 'liquid:' + d.id) : null;
+  }), { timeout: 60000 }).toBe('ready');
+  await more(page);
+  await page.waitForTimeout(400);
+  expect(await clickText(page, 'Liquid view')).toBe(true);
+  await page.locator('nav.gen-toc').waitFor({ timeout: 20000 });
+  const entries = await page.locator('nav.gen-toc p.toc').allInnerTexts();
+  expect(entries.length).toBeGreaterThan(15);
+  expect(entries[0]).not.toMatch(/Trace-based/); // the paper's own title is not one of its parts
+  expect(entries).toContain('4.1 Nesting Algorithm');
+  await page.locator('nav.gen-toc p.toc', { hasText: '4.1 Nesting Algorithm' }).click();
+  await page.waitForTimeout(800);
+  const top = await page.evaluate(() => {
+    const r = document.querySelector('.reader-scroll')!.getBoundingClientRect();
+    return [...document.querySelectorAll('.flow h2, .flow h3, .flow h4')].find((e) => {
+      const b = e.getBoundingClientRect();
+      return b.top >= r.top - 4 && b.top < r.top + 140;
+    })?.textContent;
+  });
+  expect(top).toBe('4.1 Nesting Algorithm');
+});

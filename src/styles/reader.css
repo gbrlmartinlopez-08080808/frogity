@@ -309,12 +309,38 @@
   text-align: left;
   text-indent: 0;
   hyphens: none;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "calt" 0;
   white-space: nowrap;
   overflow-x: auto;
   padding: 0.7em 0.9em;
   border-radius: 8px;
   background: var(--r-line, rgba(127, 127, 127, 0.1));
   margin: 0.4em 0 1.2em;
+}
+/* a passage the book sets apart (a quotation after "He remarked:"): set in from both sides */
+.flow p.q {
+  margin: 0.9em 0.8em 1.1em 1.4em;
+  text-indent: 0;
+}
+/* the contents made for a book that has none: set apart between hairlines, at the start */
+.flow nav.gen-toc {
+  margin: 1.8em 0 2.6em;
+  padding: 1.1em 0 0.7em;
+  border-top: 1px solid var(--r-line, rgba(127, 127, 127, 0.25));
+  border-bottom: 1px solid var(--r-line, rgba(127, 127, 127, 0.25));
+}
+.flow .gen-toc-h {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 0.68em;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.6;
+  text-indent: 0;
+  margin: 0 0 0.9em;
+}
+.flow nav.gen-toc p.toc {
+  font-size: 0.92em;
 }
 /* a book's own list of contents: one entry a line, the page number set apart at the right */
 .flow p.toc {
@@ -341,8 +367,14 @@
 .flow p.toc[data-go]:active {
   opacity: 0.6;
 }
+.flow .tc {
+  color: var(--tc);
+}
+.reader[data-dark='1'] .flow .tc {
+  color: color-mix(in srgb, var(--tc) 55%, #fff);
+}
 .flow p.li {
-  padding-left: 1.2em;
+  padding-left: calc(1.2em + var(--l, 0) * 1.3em);
   text-indent: -1.2em;
   margin-bottom: 0.4em;
 }
@@ -2013,6 +2045,33 @@
 @keyframes finale-in {
   from { opacity: 0; }
   to { opacity: 1; }
+}
+/* the position bar at rest: chapters as small breaks in the line, bookmarks as yellow dots (the newest a little larger) */
+.scrub-tick {
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  width: 3px;
+  margin-left: -1.5px;
+  background: var(--r-bg);
+  pointer-events: none;
+}
+.scrub-mark {
+  position: absolute;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  border-radius: 50%;
+  background: #f5c400;
+  box-shadow: 0 0 0 2px var(--r-bg);
+  pointer-events: none;
+  z-index: 1;
+}
+.scrub-mark.last {
+  width: 11px;
+  height: 11px;
+  margin: -5.5px 0 0 -5.5px;
 }
 /* the position bar, held: where each section starts, its name, and (held still) the list of sections */
 .scrub {

@@ -21,6 +21,8 @@ export function Scrub({
   ariaLabel,
   sections,
   onSection,
+  ticks,
+  marks,
 }: {
   value: number;
   label: (v: number) => string;
@@ -29,6 +31,10 @@ export function Scrub({
   ariaLabel: string;
   sections?: () => ScrubSection[];
   onSection?: (i: number) => void;
+  /** where the book's chapters start (0…1): shown along the bar all the time, as small breaks in it */
+  ticks?: number[];
+  /** the bookmarks (0…1), in yellow; the newest one is marked a little larger */
+  marks?: { at: number; last?: boolean }[];
 }) {
   const [secs, setSecs] = useState<ScrubSection[]>([]);
   const [list, setList] = useState(false);
@@ -133,6 +139,8 @@ export function Scrub({
     >
       <div className="scrub-track" ref={track}>
         <i className="scrub-fill" style={{ width: `${v * 100}%` }} />
+        {held === null && !list && ticks?.map((t, i) => (t > 0.004 && t < 0.996 ? <i key={`t${i}`} className="scrub-tick" style={{ left: `${t * 100}%` }} /> : null))}
+        {marks?.map((m, i) => <i key={`m${i}`} className={`scrub-mark${m.last ? ' last' : ''}`} style={{ left: `${m.at * 100}%` }} />)}
         <i className="scrub-thumb" style={{ left: `${v * 100}%` }} />
         {(held !== null || list) &&
           secs.map((s, i) => <i key={i} className="scrub-sec" style={{ left: `${s.at * 100}%` }} />)}

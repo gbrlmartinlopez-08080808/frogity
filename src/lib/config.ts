@@ -1,7 +1,14 @@
 // Set these before publishing. SUPPORT_EMAIL receives AI-answer reports and user feedback.
 export const SUPPORT_EMAIL = 'gbrlmartinlopez40@gmail.com';
 export const PRIVACY_URL = 'https://gbrlmartinlopez-08080808.github.io/frogity/privacy.html';
-export const APP_VERSION = '8.0.1';
+export const APP_VERSION = '8.0.2';
+/** How a version is named to readers: a zero in the middle is the letter "o", as in "8o.1" (8.0.1) or "8o" (8.0.0); older
+ * versions keep their numbers ("7.8"). */
+export const displayVersion = (v: string = APP_VERSION) => {
+  const m = /^(\d+)\.0(?:\.(\d+))?$/.exec(v);
+  if (!m) return v;
+  return m[2] && m[2] !== '0' ? `${m[1]}o.${m[2]}` : `${m[1]}o`;
+};
 export const PLAY_URL = 'https://play.google.com/store/apps/details?id=app.frogity.reader';
 
 /**

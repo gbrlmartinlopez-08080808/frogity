@@ -8,12 +8,12 @@ import { useSyncExternalStore } from 'react';
 import * as db from './db';
 import { getFile } from './library';
 import { openPdfBlob } from './formats/pdf';
-import { pdfToLiquid, type LBlock } from './formats/liquidPdf';
+import { markContentsRuns, pdfToLiquid, type LBlock } from './formats/liquidPdf';
 import { mapLimit } from './ocrpage';
 import { slice } from './ocr';
 import type { DocMeta } from './types';
 
-export const LQ_VERSION = 'lq15';
+export const LQ_VERSION = 'lq16';
 /** bump to have every document looked at again (the page check changed) */
 const PLAN_V = 4;
 
@@ -505,6 +505,8 @@ async function buildLiquid(doc: DocMeta, progress: (f: number) => void, onScanne
   // put the pages together in order
   const all: LBlock[] = [];
   for (let p = 1; p <= pages; p++) all.push(...((await st.load(p)) ?? [{ t: 'page', page: p } as LBlock]));
+  // (a list of contents with no page numbers shows itself only with the whole book: its entries come back as the chapters' titles)
+  markContentsRuns(all);
   const scanned = [...new Set(meta.scanned)].sort((a, b) => a - b);
   await db.put('cache', `${doc.id}:${LQ_VERSION}`, { blocks: all, scanned });
   await db.delPrefix('cache', `lqpg:${doc.id}:`);

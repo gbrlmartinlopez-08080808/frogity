@@ -1,20 +1,23 @@
-// The card shown once after an update (and from Settings → Version): a small scene at the top — a sun rising over hills that
-// match-cuts into the version's badge at night — and below it, what changed, laid out like a folder of files.
+// The card shown once after an update (and from Settings → Version): the release's picture, grainy, with its name in front of it,
+// and below it what changed, laid out like a folder of files.
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { loc, tr } from '../lib/i18n';
 import { RELEASES, releaseOf, type Release } from '../lib/changelog';
-import { artFor, credit, grainy } from '../lib/releaseArt';
+import { artFor, credit } from '../lib/releaseArt';
+import { displayVersion } from '../lib/config';
 import { onBack, tap } from '../lib/native';
 
-/** The release picture: an open-licence work of art or photograph, shown as it is across the top of the card. */
+/** The release picture — an open-licence work of art or photograph under a heavy film grain — with the release's name set
+ * cleanly in front of it. */
 function Scene({ r }: { r: Release }) {
   const a = artFor(r);
   return (
-    <div className={`wn-scene${grainy(a) ? ' grain' : ''}`} aria-hidden>
+    <div className="wn-scene grain" aria-hidden>
       <img className="wn-img" src={`./art/${a.id}.webp`} alt="" draggable={false} />
-      <div className="wn-tag mono">
-        frogity <b>{r.v}</b>
+      <div className="wn-dust" />
+      <div className="wn-title">
+        Frogity <span>{displayVersion(r.v)}</span>
       </div>
       <div className="wn-credit mono">{credit(a)}</div>
     </div>
@@ -26,7 +29,7 @@ function Tree({ r, delay = 0 }: { r: Release; delay?: number }) {
   return (
     <div className="wn-tree">
       <div className="wn-root mono">
-        frogity/<b>v{r.v}</b>/
+        frogity/<b>{displayVersion(r.v)}</b>/
       </div>
       <ul>
         {r.areas.map((area) => (

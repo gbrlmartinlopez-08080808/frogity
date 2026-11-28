@@ -28,9 +28,11 @@ const getSnap = () => {
 };
 const sub = (f: () => void) => (subs.add(f), () => void subs.delete(f));
 
-export function useEndPull(scroller: HTMLElement | null, opts: { paged: boolean; enabled: boolean; onTrigger: () => void }) {
+export function useEndPull(scroller: HTMLElement | null, opts: { paged: boolean; enabled: boolean; onTrigger: () => void; lastBlock?: () => Element | null | undefined }) {
   const cb = useRef(opts.onTrigger);
   cb.current = opts.onTrigger;
+  const lastRef = useRef(opts.lastBlock);
+  lastRef.current = opts.lastBlock;
   const { paged, enabled } = opts;
 
   useEffect(() => {
@@ -91,7 +93,15 @@ export function useEndPull(scroller: HTMLElement | null, opts: { paged: boolean;
     };
     const measure = () => {
       const left = paged ? el.scrollWidth - el.clientWidth - el.scrollLeft : el.scrollHeight - el.clientHeight - el.scrollTop;
-      const now = left <= 4;
+      // (a long book's height is still being worked out as it loads, so its scroll can stop a little short of its very end: the end
+      // is also reached when the book's last block is fully on screen)
+      let lastShown = false;
+      if (!paged && left > 4 && left < el.clientHeight * 1.5) {
+        const lb = lastRef.current?.()?.getBoundingClientRect();
+        const box = el.getBoundingClientRect();
+        lastShown = !!lb && lb.height > 0 && lb.bottom <= box.bottom + 8 && lb.bottom > box.top;
+      }
+      const now = left <= 4 || lastShown;
       if (now !== end) {
         end = now;
         if (!now) {

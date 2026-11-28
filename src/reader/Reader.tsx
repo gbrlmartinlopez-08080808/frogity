@@ -26,6 +26,7 @@ import { kindOf, OPEN_SAVE_EVENT, SavesIntro, savesChanged } from '../screens/Sa
 import { anchorFromSelection, applyHighlights, clearMarks, findAll, locateHighlights, selectionSpan, spanText, wordAt, wrapSentences } from './dom';
 import { AskSheet } from './Ask';
 import { EndNote, useEndPull } from './EndPull';
+import { escapeHtml } from '../lib/sanitize';
 import { flowKids, windowFlow, windowMoved, type Windowed } from './windowing';
 import { Finale } from './Finale';
 import { FormSheet } from './FormSheet';
@@ -78,6 +79,9 @@ function friendlyError(e: string, kind: string): string {
 }
 
 const READY_PREP = { known: true, ready: true, none: false, progress: 1, busy: false, info: '', eta: 0, error: undefined } as unknown as Prep;
+
+/** Where an element starts down the scroller's content (offsetTop would count from the nearest positioned box, not the scroller). */
+const topInScroller = (scroller: HTMLElement, el: HTMLElement) => el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
 
 /** a title squeezed for comparing: no case, accents, spaces or punctuation ("1.1 Topologische Räume" ~ "1.1  topologische raume") */
 const squashTitle = (t: string) =>
@@ -517,7 +521,7 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
       if (el) {
         restoredLiquid.current = true;
         if (live.current.paged) goPage(scroller, Math.round((scroller.scrollLeft + el.getBoundingClientRect().left) / Math.max(1, scroller.clientWidth)), false);
-        else scroller.scrollTop = el.offsetTop - 70;
+        else scroller.scrollTop = topInScroller(scroller, el) - 70;
       } else if (scroller.scrollTop > 40) restoredLiquid.current = true; // the page isn't made yet and they began reading: stay
     } else restoredLiquid.current = true;
   };
@@ -577,6 +581,38 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
           .join('');
         const h = headingFor(title);
         if (h) e.dataset.go = h.id;
+      }
+      // a book without a list of contents of its own is given one at its start, made from its titles, each leading to its part
+      // (like an e-book's contents page); it is made again as the view grows, and never read aloud
+      if (!root.querySelector('p.toc:not(.gen)')) {
+        root.querySelector('nav.gen-toc')?.remove();
+        let parts = titles.filter((h) => h.tagName !== 'H5' && !h.closest('nav'));
+        // the book's own title, when it opens the book, is not one of its parts: the contents come after it
+        const kids = flowKids(root);
+        const first = parts[0];
+        const opens = !!first && kids.indexOf(first) >= 0 && kids.indexOf(first) < 6 && Number(first.dataset.page || 1) <= 1 && parts.length > 3;
+        if (opens) parts = parts.slice(1);
+        if (parts.length >= 3) {
+          // levels by the sizes of title the book uses (its largest is the first level), at most three deep
+          const sizes = [...new Set(parts.map((h) => Number(h.tagName[1])))].sort((a, b) => a - b);
+          // (a numbered title nests by its number: "3.1" under "3.", whatever size it is printed in)
+          const lvl = (h: HTMLElement) => {
+            const n = /^\s*(\d{1,2}(?:\.\d{1,2}){0,3})\.?\s/.exec(h.textContent ?? '');
+            return n ? Math.min(2, n[1].split('.').length - 1) : sizes.indexOf(Number(h.tagName[1]));
+          };
+          const nav = document.createElement('nav');
+          nav.className = 'gen-toc';
+          nav.setAttribute('aria-label', tr('Contents'));
+          nav.innerHTML =
+            `<p class="gen-toc-h">${escapeHtml(tr('Contents'))}</p>` +
+            parts
+              .filter((h) => lvl(h) <= 2)
+              .map((h) => `<p class="toc gen" data-go="${h.id}" style="--l:${lvl(h)}">${escapeHtml((h.textContent ?? '').trim().replace(/\s+/g, ' '))}</p>`)
+              .join('');
+          // after the book's own title when it opens the book, otherwise before its first part
+          const before = parts[0];
+          (before.parentElement ?? root).insertBefore(nav, before);
+        }
       }
     }
     setFlowReady((n) => n + 1);
@@ -715,6 +751,7 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
     if (!el) return;
     let raf = 0;
     let markers: HTMLElement[] = [];
+    let markerTops: number[] = [];
     let markersAt = 0;
     const frame = () => {
       raf = 0;
@@ -751,6 +788,10 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
         const now = performance.now();
         if (!markers.length || now - markersAt > 2500) {
           markers = Array.from(flowRef.current?.querySelectorAll<HTMLElement>('.pg') ?? []);
+          // where each page starts, measured in the scroller's own terms (offsetTop counts from the nearest positioned box, which is
+          // not the scroller: every page would seem to be above the reader, and the place would always be the last page)
+          const base = el.getBoundingClientRect().top - el.scrollTop;
+          markerTops = markers.map((m) => m.getBoundingClientRect().top - base);
           markersAt = now;
         }
         if (markers.length) {
@@ -758,7 +799,7 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
           let hi = markers.length - 1;
           while (lo < hi) {
             const mid = (lo + hi + 1) >> 1;
-            if (markers[mid].offsetTop <= y + 120) lo = mid;
+            if (markerTops[mid] <= y + 120) lo = mid;
             else hi = mid - 1;
           }
           p = Number(markers[lo].dataset.page) || 1;
@@ -771,8 +812,6 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
         patchDoc(id, {
           progress: s2.isPdf ? (doc.pages ? p / doc.pages : prog) : prog,
           position: s2.isPdf ? { mode: 'liquid', value: p, pick: pickRef.current } : { mode: 'liquid', value: prog, pick: pickRef.current, ...(windowed.current ? { at: windowed.current.topIndex() } : {}) },
-          // the end of a view that is still growing is not the end of the book
-          ...(!s2.growing && prog > 0.985 && !s2.finished ? { finished: true } : {}),
         });
       }, 800);
     };
@@ -891,12 +930,15 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
           setThumbs(false);
           return true;
         }
-        close();
+        // (the latest close: the one this handler was made with knows only the page and view the book opened at, and would save
+        // those as the place to come back to)
+        closeRef.current();
         return true;
       }),
     [find, listen, thumbs], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
+  const closeRef = useRef<() => void>(() => {});
   /** How far through the text the reader is (0–1), whether it scrolls or turns pages. */
   const placeNow = () => {
     if (!scroller) return 0;
@@ -930,9 +972,10 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
     else if (isDocx && !liquid) patchDoc(id, { progress: progRef.current, position: { mode: 'page', value: progRef.current, pick: pickRef.current } });
     onClose();
   };
+  closeRef.current = close;
 
   // ---------------------------------------------------------------- the end of the book: pull past it to finish and remove
-  const endable = !error && !!content && !growing && (isPdf ? (liquid ? content.type === 'flow' && !!flowReady : !!pdf) : isDocx && !liquid ? !!docxBlob : content.type === 'code' || (content.type === 'flow' && !!flowReady));
+  const endable = !error && !!content && !growing && (isPdf ? (liquid ? !!flowReady : !!pdf) : isDocx && !liquid ? !!docxBlob : content.type === 'code' || (content.type === 'flow' && !!flowReady));
   const [finale, setFinale] = useState(false);
   const finishAndRemove = () => {
     tap('medium');
@@ -955,7 +998,7 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
       1700,
     );
   };
-  useEndPull(scroller, { paged, enabled: endable, onTrigger: finishAndRemove });
+  useEndPull(scroller, { paged, enabled: endable, onTrigger: finishAndRemove, lastBlock: () => { const root = flowRef.current; if (!root) return null; const kids = flowKids(root); return kids[kids.length - 1]; } });
 
   // ---------------------------------------------------------------- actions
   const switchMode = (m: 'page' | 'liquid') => {
@@ -1480,7 +1523,7 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
       } else {
         const y = v * (scroller.scrollHeight - scroller.clientHeight);
         for (const el of Array.from(flowRef.current?.querySelectorAll<HTMLElement>('.pg[data-page]') ?? [])) {
-          if (el.offsetTop > y + 40) break;
+          if (topInScroller(scroller, el) > y + 40) break;
           n = el.dataset.page ?? n;
         }
       }
@@ -1522,7 +1565,7 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
       else if (scroller) {
         const el = (t.anchor && flowRef.current?.querySelector<HTMLElement>(`#${CSS.escape(t.anchor)}`)) || (t.page ? flowRef.current?.querySelector<HTMLElement>(`.pg[data-page="${t.page}"]`) : null);
         if (el && paged) at = Math.round(el.offsetLeft / Math.max(1, scroller.clientWidth)) / Math.max(1, pageCount(scroller) - 1);
-        else if (el) at = el.offsetTop / Math.max(1, scroller.scrollHeight - scroller.clientHeight);
+        else if (el) at = topInScroller(scroller, el) / Math.max(1, scroller.scrollHeight - scroller.clientHeight);
         else if (t.page && doc.pages) at = (t.page - 1) / pages;
       }
       // (a part not drawn yet, with no page to go by: its place in the list stands in for its place in the book)
@@ -1537,6 +1580,23 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
     for (const sct of secCache.current.list) if (sct.at <= v + 0.0005) name = sct.title;
     return name ? `${name.length > 34 ? name.slice(0, 33) + '…' : name} · ${barLabel(v)}` : barLabel(v);
   };
+  // the chapters' places along the bar (worked out again when the book's parts or its layout change), and the bookmarks'
+  const [secTicks, setSecTicks] = useState<number[]>([]);
+  useEffect(() => {
+    if (toc.length < 2) return setSecTicks([]);
+    const t = window.setTimeout(() => setSecTicks(sectionsOnBar().map((x) => x.at)), 900);
+    return () => clearTimeout(t);
+  }, [toc, flowReady, liquid, paged, chrome]); // eslint-disable-line react-hooks/exhaustive-deps
+  const barMarks = useMemo(() => {
+    const own = bookmarks.filter((b) => !b.auto);
+    const newest = own.reduce<Bookmark | null>((a, b) => (!a || (b.at ?? 0) > (a.at ?? 0) ? b : a), null);
+    const pages = Math.max(1, (doc.pages ?? 1) - 1);
+    return own.map((b) => {
+      const pg = (b as Bookmark & { page?: number }).page;
+      const at = isPdf && !liquid && pg ? (pg - 1) / pages : b.progress;
+      return { at: Math.max(0, Math.min(1, at)), last: b === newest };
+    });
+  }, [bookmarks, isPdf, liquid, doc.pages]);
   const goSection = (t: TocEntry | undefined) => {
     if (!t) return;
     if (t.page && isPdf && !liquid) goProgress(0, t.page);
@@ -1778,7 +1838,7 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
           </div>
         )}
         <div className="bar-slot" ref={setBarSlot}>
-          {!listen && barOk && <Scrub ariaLabel="Position in the book" value={barValue} label={barLabel} onChange={barChange} sections={toc.length > 1 ? sectionsOnBar : undefined} onSection={(i) => goSection(toc[i])} />}
+          {!listen && barOk && <Scrub ariaLabel="Position in the book" value={barValue} label={barLabel} onChange={barChange} sections={toc.length > 1 ? sectionsOnBar : undefined} onSection={(i) => goSection(toc[i])} ticks={secTicks} marks={barMarks} />}
         </div>
         <div className="r-dock-row compact">
           <button className="timechip" onClick={() => setClockMode((m) => (m === 'time' ? 'left' : 'time'))} aria-label={tr("Clock / time left")}>
