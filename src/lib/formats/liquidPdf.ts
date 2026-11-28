@@ -1435,6 +1435,8 @@ async function processPage(page: PDFPageProxy, pageNo: number, ctx: DocCtx): Pro
       lastCol = e.col;
       continue;
     }
+    // (a footnote sign or lone mark between a title's two lines is passed over: the title goes on below it)
+    if (headRunsOn && !para && plain.length <= 2) continue;
     headRunsOn = false;
     const cb = colBounds.get(e.col)!;
     const gap = r.top - lastBottom;
@@ -1465,6 +1467,9 @@ async function processPage(page: PDFPageProxy, pageNo: number, ctx: DocCtx): Pro
     for (let j = i + 1; j < ordered.length; j++) {
       const n = ordered[j];
       if (n.k === 'line' && n.col === e.col && !footRows.has(n.row)) {
+        // (a mark tucked between a title's lines — a footnote sign, a lone symbol — is not the line below)
+        const nt = rowText(n.row).trim();
+        if (nt.length <= 2 && n.row.top < r.bot + r.fh * 0.9) continue;
         below = n.row;
         break;
       }
