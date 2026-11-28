@@ -724,7 +724,7 @@ async function processPage(page: PDFPageProxy, pageNo: number, ctx: DocCtx): Pro
     const nums = rs.filter(numRow).sort((a, b) => a.top - b.top);
     const groups: Row[][] = [];
     for (const r of nums) {
-      const g = groups.find((g) => g.some((o) => Math.abs(o.top - r.top) < body * 6 && r.x0 < Math.max(...g.map((q) => q.x1)) + body * 12 && r.x1 > Math.min(...g.map((q) => q.x0)) - body * 12));
+      const g = groups.find((g) => g.some((o) => Math.abs(o.top - r.top) < body * 4.5 && r.x0 < Math.max(...g.map((q) => q.x1)) + body * 4 && r.x1 > Math.min(...g.map((q) => q.x0)) - body * 4));
       if (g) g.push(r);
       else groups.push([r]);
     }
@@ -744,6 +744,18 @@ async function processPage(page: PDFPageProxy, pageNo: number, ctx: DocCtx): Pro
     const t = it.str.trim();
     return !!t && t.length <= 40 && (t.match(/\p{L}/gu) ?? []).length <= 2 && !/^(fig|tab)/i.test(t);
   };
+  // (a reference's "[1]", a big first letter, a list's "a)": the start of a line of text beside it, not a chart's label)
+  const inTextLine = (it: Item) =>
+    items.some(
+      (o) =>
+        o !== it &&
+        !absorbed.has(o) &&
+        (o.str.match(/\p{L}/gu) ?? []).length >= 3 &&
+        o.fh >= body * 0.8 &&
+        Math.abs(o.base - it.base) < Math.max(it.fh, o.fh) * 0.35 &&
+        ((o.x0 >= it.x1 - 1 && o.x0 - it.x1 < body * 1.5) || (it.x0 >= o.x1 - 1 && it.x0 - o.x1 < body * 1.5)) &&
+        !imgBoxes.some((b) => centerIn(o, b)),
+    );
   for (const b of imgBoxes) {
     if (b.kind !== 'figure') {
       for (const it of items) {
@@ -756,11 +768,17 @@ async function processPage(page: PDFPageProxy, pageNo: number, ctx: DocCtx): Pro
       }
       continue;
     }
-    // grown again and again, so a row of ticks brings in the axis title under it
+    // grown again and again, so a row of ticks brings in the axis title under it — but never far from the drawing itself (a table
+    // of figures beside a chart is not part of it)
+    const orig = { x0: b.x0 - body * 3.5, x1: b.x1 + body * 3.5, top: b.top - body * 3.5, bot: b.bot + body * 3.5 };
     for (let grew = true, round = 0; grew && round < 6; round++) {
       grew = false;
       for (const it of items) {
         if (absorbed.has(it)) continue;
+        if (!centerIn(it, orig)) continue;
+        if (inTextLine(it)) continue;
+        // (a title in bold or larger type near a chart is the text's own)
+        if (!tickish(it) && (it.bold || it.fh > body * 1.08) && it.fh >= body * 0.85) continue;
         // small labels (legends, axis ticks) may sit a little outside the drawing; so may the chart's numbers and its axis titles,
         // set in a font of their own (not the text's)
         const pad = it.fh < body * 0.85 ? body * 1.4 : tickish(it) ? body * (it.body ? 1.6 : 2.6) : !it.body && it.str.trim().length < 70 && !/^(fig|tab)/i.test(it.str.trim()) ? body * 1.1 : body * 0.4;
@@ -1575,6 +1593,8 @@ async function processPage(page: PDFPageProxy, pageNo: number, ctx: DocCtx): Pro
         if (newPara && open && !bullet && !fromHeader && Math.abs(r.fh - prev.fh) <= body * 0.15 && gap < body * 2.6 && (!indented || (/[\p{L},]$/u.test(prevText) && gap < Math.max(lineGap * 1.6, body * 0.6)))) newPara = false;
       }
       if (bullet) newPara = true;
+      // a list of references: each "[12] Author, “Title,” …" starts afresh (a citation that merely turns over a line does not)
+      if (para && /^\[\d{1,3}\]\s/.test(plain) && r.x0 <= cb.l + body * 3 && (/^\s*(<[^>]+>)*\[\d{1,3}\]/.test(para.html) || /[.]$/.test(rowText(para.lastRow).trim()))) newPara = true;
       // dialogue: each speech opens with a dash ("—¿Qué?", "— Oui.") or a quotation mark, on a new line after a finished sentence
       if (speech && /[.!?…»”"]$/.test(rowText(para.lastRow).trim())) newPara = true;
     }
@@ -1950,8 +1970,15 @@ function mergeOverlapping(bs: Box[]): Box[] {
 
 /** Is this page's text layer gibberish (letters stored as symbols by a font with its own encoding)? */
 function garbledText(items: Item[]): boolean {
-  const s = items.filter((i) => !i.math).map((i) => i.str).join('');
-  const chars = s.replace(/\s/g, '').length;
+  // (dot leaders of a list of contents, rules of underscores, and figures are not letters, but not garbled either)
+  const s = items
+    .filter((i) => !i.math)
+    .map((i) => i.str)
+    .join('')
+    .replace(/([.·…_\-–—=*~])\1{2,}/g, '')
+    .replace(/(\.\s){3,}/g, '')
+    .replace(/[\d\s]/g, '');
+  const chars = s.length;
   if (chars < 60) return false;
   const letters = (s.match(/\p{L}/gu) ?? []).length;
   if (letters / chars < 0.3) return true; // nearly all symbols
