@@ -393,4 +393,10 @@ export const NEW: [string, string, string][] = [
   ["Running heads and page numbers are left out of the text.", "Los encabezados de página y los números de página quedan fuera del texto.", "Les titres courants et les numéros de page sont retirés du texte."],
   ["Cyrillic and other alphabets, older files with odd encodings, and accented letters all read correctly.", "El cirílico y otros alfabetos, los archivos antiguos con codificaciones raras y las letras con acento se leen bien.", "Le cyrillique et les autres alphabets, les fichiers anciens aux encodages étranges et les lettres accentuées se lisent correctement."],
   ["Each update shows its name over a grainy picture.", "Cada actualización muestra su nombre sobre una imagen con grano.", "Chaque mise à jour affiche son nom sur une image granuleuse."],
+  ["charts", "gráficos", "graphiques"],
+  ["quotes", "citas", "citations"],
+  ["references", "referencias", "références"],
+  ["Charts are shown as pictures, with their numbers and labels kept in them instead of read out as text.", "Los gráficos se muestran como imágenes, con sus números y etiquetas dentro, en vez de leerse como texto.", "Les graphiques s’affichent comme des images, avec leurs nombres et leurs étiquettes, au lieu d’être lus comme du texte."],
+  ["A passage the book sets apart, like a quotation after “He remarked:”, is set in from the margins.", "Un pasaje que el libro deja aparte, como una cita tras «Comentó:», aparece con sangría a ambos lados.", "Un passage que le livre met à part, comme une citation après « Il remarqua : », est mis en retrait des marges."],
+  ["Each reference in a list of references starts on its own line.", "Cada referencia de una lista de referencias empieza en su propia línea.", "Chaque référence d’une liste de références commence sur sa propre ligne."],
 ];

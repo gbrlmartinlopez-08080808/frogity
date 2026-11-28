@@ -280,6 +280,14 @@ test('production web library and reader reopen offline', async ({
     await navigator.serviceWorker.ready;
   });
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+  // (the home-screen tour would cover the shelf: this test is about working offline)
+  await page.evaluate(async () => {
+    const r = indexedDB.open('quire');
+    await new Promise((ok) => (r.onsuccess = ok));
+    const tx = r.result.transaction('kv', 'readwrite');
+    tx.objectStore('kv').put('done', 'tour');
+    await new Promise((ok) => (tx.oncomplete = ok));
+  });
   await page.reload();
   await page.getByRole('button', { name: 'Add', exact: true }).waitFor();
   await context.setOffline(true);
@@ -369,4 +377,41 @@ test('a long book is cut into pieces, jumps land on text, and turning pages and 
   await expect(page.locator('.flow p').first()).toBeAttached();
   await page.getByRole('button', { name: /Turning pages — switch to scrolling/ }).click();
   await expect(page.locator('.flow .chunk').first()).toBeAttached({ timeout: 8000 });
+});
+
+test('a list of contents without page numbers is found once the whole book is there, and its entries are not counted as parts', async ({ page }) => {
+  await page.goto('/');
+  const out = await page.evaluate(async () => {
+    const { markContentsRuns } = await import('/src/lib/formats/liquidPdf.ts');
+    const h = (html: string, page: number) => ({ t: 'h' as const, level: 2, html, page });
+    const p = (html: string, page: number) => ({ t: 'p' as const, html, page });
+    const blocks = [
+      { t: 'page' as const, page: 1 },
+      h('The Whig Interpretation of History', 1),
+      h('Herbert Butterfield', 1),
+      h('Preface', 1),
+      h('1. Introduction', 1),
+      h('2. The Underlying Assumption', 1),
+      h('3. The Historical Process', 1),
+      { t: 'page' as const, page: 2 },
+      h('Preface', 2),
+      p('The following study deals with…', 2),
+      h('1. Introduction', 3),
+      p('It has been said…', 3),
+      h('2. THE UNDERLYING ASSUMPTION', 9),
+      p('The total result…', 9),
+      h('3. The Historical Process', 15),
+      p('Text.', 15),
+    ];
+    // a paper whose title, authors and first section simply follow one another is left alone
+    const paper = [h('A Study of Things', 1), h('Jane Doe and John Roe', 1), h('Abstract', 1), p('We study…', 1), h('1 Introduction', 1), p('Text', 1)];
+    markContentsRuns(blocks as never);
+    markContentsRuns(paper as never);
+    return {
+      book: blocks.map((b) => (b.t === 'page' ? '-' : `${b.t}${(b as { toc?: boolean }).toc ? '*' : ''}`)).join(' '),
+      paper: paper.map((b) => `${b.t}${(b as { toc?: boolean }).toc ? '*' : ''}`).join(' '),
+    };
+  });
+  expect(out.book).toBe('- h h p* p* p* p* - h p h p h p h p');
+  expect(out.paper).toBe('h h h p h p');
 });
