@@ -5,7 +5,7 @@ import { addReading, patchDoc, removeDoc, useStore, updateSettings } from '../li
 import { loadContent, getFile, importFile, docById, type Content } from '../lib/library';
 import type { Bookmark, DocMeta, Highlight, TocEntry } from '../lib/types';
 import { pdfOutline, type PDFDocumentProxy } from '../lib/formats/pdf';
-import { blocksToHtml, pdfToLiquid, type LBlock } from '../lib/formats/liquidPdf';
+import { blocksToHtml, type LBlock } from '../lib/formats/liquidPdf';
 import { onBack, setStatusBar, shareFile, shareText, tap } from '../lib/native';
 import { ConfirmSheet } from '../ui/Confirm';
 import { LiquidIntro, LiquidStatus, ViewButton } from './LiquidStatus';
@@ -20,6 +20,7 @@ import { PdfView, type PdfViewHandle } from './PdfView';
 import { DocxView } from './DocxView';
 import { HighlightMenu, LookupCard, SelectionMenu, ZoomViewer } from './Lookup';
 import { ListenBar } from './ListenBar';
+import { bookLang as readingLang, warmVoiceFor } from '../lib/voices';
 import { ContentsSheet, MoreSheet, THEMES, TypeSheet, type MoreAction } from './sheets';
 import { BinaryView, CodeView, ImageView, MediaView, SheetView } from './OtherViews';
 import { kindOf, OPEN_SAVE_EVENT, SavesIntro, savesChanged } from '../screens/Saved';
@@ -126,7 +127,6 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
   const [savesIntro, setSavesIntro] = useState(false);
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
   const [thumbs, setThumbs] = useState(false);
-  const [scanned, setScanned] = useState<number[]>([]);
   const [form, setForm] = useState<FormModel | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [offerGone, setOfferGone] = useState(true);
@@ -256,7 +256,6 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
       }
       // the growing view already holds every page: it simply stays (nothing is redrawn, nothing moves)
       if (!cached.scanned.length && liveComplete(root)) {
-        setScanned([]);
         afterLiquid(root);
         return;
       }
@@ -274,7 +273,6 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
       if (!alive) return;
       root.innerHTML = blocksToHtml(cb, urls.current);
       delete root.dataset.wrapped;
-      setScanned(cs);
       backTo(keep);
       afterLiquid(root);
     })();
@@ -1081,18 +1079,18 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
     setChrome((c) => !c);
   };
 
-  // the chosen studio voice is loaded while the book is being read, so pressing Listen starts in that voice straight away
+  // the natural voice chosen for this book's language is loaded (or finishes downloading) in the background while the book is
+  // read, so pressing Listen starts in that voice straight away
+  const voicePrefs = settings.voiceByLang;
   useEffect(() => {
-    const v = settings.ttsVoice;
-    if (!v || !v.startsWith('neural:')) return;
+    const root = flowRef.current;
+    if (!flowReady || !root || !voicePrefs || !Object.keys(voicePrefs).length) return;
     const t = setTimeout(() => {
-      void import('../lib/neural').then(async (n) => {
-        if (!n.neuralSupported() || !(await n.neuralStored()).includes(n.neuralId(v))) return;
-        await n.sharedEngine.init(n.neuralId(v)).catch(() => {});
-      });
+      const lang = readingLang(id, () => Array.from(root.querySelectorAll('p'), (p) => p.textContent).slice(0, 120).join(' '));
+      warmVoiceFor(lang.slice(0, 2));
     }, 2500);
     return () => clearTimeout(t);
-  }, [settings.ttsVoice]);
+  }, [flowReady, id, voicePrefs]);
 
   // the words a lookup was opened for, so the word sheet can highlight them too
   const lookupAnchor = useRef<ReturnType<typeof anchorFromSelection>>(null);
@@ -1351,7 +1349,7 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
 
   // ---------------------------------------------------------------- OCR (images & scanned PDF pages)
   const runOcr = async (silent = false) => {
-    const { recognize, readImage } = await import('../lib/ocr');
+    const { readImage } = await import('../lib/ocr');
     if (!silent) {
       setSheet('ocr');
       setOcrText({ text: '', busy: true, p: 0 });

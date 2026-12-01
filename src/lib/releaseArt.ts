@@ -25,8 +25,3 @@ export const credit = (a: Art) => {
   const parts = (a.licence ?? '').split(' · ').filter((p) => p && !(a.artist ?? '').includes(p));
   return [a.artist, a.title, ...parts].filter(Boolean).join(' · ');
 };
-
-/** the natural, slightly abstract pictures are shown with a film grain (paintings of fields and flowers, space, landscapes);
- * engravings, prints and manuscripts stay clean */
-const GRAINY = new Set(['northeaster', 'lane', 'starry', 'carina', 'southernring', 'jupiter', 'bluemarble', 'earthrise', 'redon', 'irises', 'roses', 'oleanders', 'sunflowers', 'wheat', 'cypresses', 'greenfield', 'harvesters', 'wanderer', 'landers', 'merced', 'andes', 'oxbow', 'sainte', 'impression', 'temeraire', 'grandcanal']);
-export const grainy = (a: Art) => GRAINY.has(a.id);

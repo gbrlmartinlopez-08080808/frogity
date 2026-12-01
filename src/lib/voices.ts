@@ -1,8 +1,10 @@
-// The reading language, and the natural voice that goes with it: chosen from the phone's own language (no extra
-// question), downloaded in the background right after the introduction, and made the default. Fast phone voices in
-// other accents remain one tap away in the Voice sheet.
-import { NEURAL_PREFIX, NEURAL_VOICES, neuralDownload, neuralStored, neuralSupported, recommendedFor, isNeural, type NeuralVoice } from './neural';
+// The reading language, and the natural voices that go with it. Each language has its own voice, chosen once (asked the
+// first time a book in that language is listened to, changeable in Settings). A natural voice is downloaded in the
+// background and loaded as soon as a book in its language opens, so Listen starts in it straight away; until it is ready,
+// or if it cannot run on the phone, the phone's own voice reads.
+import { NEURAL_PREFIX, NEURAL_VOICES, VOICE_LANGS, neuralDownload, neuralDownloading, neuralId, neuralStored, neuralSupported, recommendedFor, isNeural, sharedEngine, type NeuralVoice } from './neural';
 import { getState, updateSettings } from './store';
+import { detectLanguage } from './tts';
 import { reportJob } from './scan';
 import * as db from './db';
 
@@ -58,6 +60,7 @@ export async function ensureNaturalVoice(lang = getState().settings.lang || dete
       reportJob(jobId, `Reading voice · ${w.label}`, 'voice', 0, 100);
       await neuralDownload(w.id, (f) => reportJob(jobId, `Reading voice · ${w.label}`, 'voice', Math.round(f * 100), 100));
       if (w === v) {
+        if (!getState().settings.voiceByLang?.[lang]) await setVoicePref(lang, NEURAL_PREFIX + v.id, false);
         const cur = getState().settings.ttsVoice;
         // make it the default unless the reader picked something else on purpose
         if (!cur || (isNeural(cur) && !NEURAL_VOICES.find((x) => NEURAL_PREFIX + x.id === cur)?.lang.startsWith(lang))) await updateSettings({ ttsVoice: NEURAL_PREFIX + v.id });
@@ -79,9 +82,67 @@ export async function ensureNaturalVoice(lang = getState().settings.lang || dete
   }
 }
 
-/** On start: finish a download that was interrupted. (The voice itself is loaded only when you listen, so the app starts light.) */
-export async function resumeVoice() {
-  const st = await db.get<string>('kv', 'voice:auto');
-  // Interrupted downloads wait for an explicit retry in Settings.
-  void st;
+export const LANG_CODES: Record<string, string> = { en: 'en-US', es: 'es-ES', fr: 'fr-FR', de: 'de-DE', it: 'it-IT', pt: 'pt-PT' };
+
+/** The language a book is read in: the one set for it in Listen, otherwise the one its text is written in. */
+export function bookLang(docId: string, text: () => string): string {
+  let forced: string | null = null;
+  try {
+    forced = localStorage.getItem('lang:' + docId);
+  } catch {
+    /* private mode */
+  }
+  return forced && forced !== 'auto' ? LANG_CODES[forced] ?? forced : detectLanguage(text()).lang;
+}
+
+/** Languages that have natural voices (the ones a preferred voice is asked for). */
+export const hasNaturalVoices = (lang: string) => neuralSupported() && VOICE_LANGS.some((l) => l.code === lang);
+
+/** The voice chosen for a language, if one was. */
+export const voicePref = (lang: string): string | undefined => getState().settings.voiceByLang?.[lang];
+
+/**
+ * Remembers the voice for a language; a natural voice that is not on the phone yet starts downloading in the background.
+ * `load` also loads it now (chosen for the book that is open); otherwise it is loaded when a book in its language opens.
+ */
+export async function setVoicePref(lang: string, voice: string, load = true) {
+  await updateSettings({ voiceByLang: { ...getState().settings.voiceByLang, [lang]: voice } });
+  if (isNeural(voice)) void prepareVoice(neuralId(voice), load);
+}
+
+/**
+ * A natural voice made ready in the background: downloaded if needed (shown with the other background work), then loaded,
+ * so the next Listen starts in it. Resolves true when the voice is loaded. Safe to call again while it is under way.
+ */
+export async function prepareVoice(id: string, load = true): Promise<boolean> {
+  if (!neuralSupported()) return false;
+  try {
+    if (!(await neuralStored()).includes(id)) {
+      const label = NEURAL_VOICES.find((v) => v.id === id)?.label ?? id;
+      const jobId = 'voice:' + id;
+      reportJob(jobId, `Reading voice · ${label}`, 'voice', 0, 100);
+      try {
+        await neuralDownload(id, (f) => reportJob(jobId, `Reading voice · ${label}`, 'voice', Math.round(f * 100), 100));
+      } finally {
+        reportJob(jobId, '', 'voice', 1, 1, true);
+      }
+      window.dispatchEvent(new CustomEvent('frogity:voice', { detail: { id } }));
+    }
+    if (!load) return true;
+    await sharedEngine.init(id);
+    window.dispatchEvent(new CustomEvent('frogity:voice-ready', { detail: { id } }));
+    return true;
+  } catch (e) {
+    console.warn('voice not ready', e);
+    return false;
+  }
+}
+
+/** A book opened: its language's natural voice is loaded now (or its interrupted download carries on), ready for Listen. */
+export function warmVoiceFor(lang: string) {
+  const pref = voicePref(lang);
+  if (!isNeural(pref) || !neuralSupported()) return;
+  const id = neuralId(pref);
+  if (sharedEngine.isReady(id) || neuralDownloading(id)) return;
+  void prepareVoice(id);
 }

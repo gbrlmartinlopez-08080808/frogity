@@ -1,5 +1,5 @@
 import { useLang } from './lib/i18n';
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { init, useStore, updateSettings, getState, dayKey, applyFreeze, ackFreeze, streakInfo } from './lib/store';
 import * as db from './lib/db';
 import { importFile, importText, upgradeCovers } from './lib/library';
@@ -26,7 +26,6 @@ import { RateSheet } from './screens/RateSheet';
 
 import { Tour } from './screens/Tour';
 import { initWorkNotice, liquidReady } from './lib/workNotice';
-import { ensureNaturalVoice, resumeVoice } from './lib/voices';
 import { WeekAward, weekAwardDue } from './screens/WeekAward';
 import { WhatsNew } from './screens/WhatsNew';
 import { markVersionSeen, shouldShowWhatsNew } from './lib/changelog';
@@ -430,13 +429,6 @@ export default function App() {
     const seen = await db.get<{ at: number; asks: number }>('kv', 'rate');
     await db.put('kv', 'rate', { at: Date.now(), asks: (seen?.asks ?? 0) + 1, done: sent });
   };
-
-  // a voice download that was interrupted carries on; a downloaded voice is warmed up while the app is quiet
-  useEffect(() => {
-    if (!ready || !onboarded) return;
-    const t = setTimeout(() => void resumeVoice(), 4000);
-    return () => clearTimeout(t);
-  }, [ready, onboarded]);
 
   // anything that was still being read when the app was closed (or the phone locked) carries on where it stopped
   useEffect(() => {

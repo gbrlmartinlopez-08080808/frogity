@@ -916,14 +916,6 @@
   font-size: 11px;
   color: var(--muted);
 }
-.voice-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.voice-row .action {
-  flex: 1;
-}
 
 .r-chip {
   position: absolute;

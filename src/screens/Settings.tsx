@@ -2,7 +2,6 @@ import { tr } from '../lib/i18n';
 import { StorageTools } from './StorageTools';
 import { useEffect, useRef, useState } from 'react';
 import { updateSettings, useStore } from '../lib/store';
-import * as db from '../lib/db';
 import { Icon } from '../ui/Icon';
 import { Ruler, Segmented, Sheet, Toggle, toast } from '../ui/kit';
 import { isNative } from '../lib/native';
@@ -18,6 +17,8 @@ import { detectLang, ensureNaturalVoice } from '../lib/voices';
 import { LangChips } from '../ui/LangChips';
 import { askWorkFree, workFree } from '../lib/workNotice';
 import { DictsSheet } from './Dicts';
+import { VoicePrefSheet } from '../reader/VoicePrefSheet';
+import { NEURAL_PREFIX, NEURAL_VOICES, VOICE_LANGS } from '../lib/neural';
 import { WhatsNew } from './WhatsNew';
 
 export function Settings({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -29,6 +30,7 @@ export function Settings({ open, onClose }: { open: boolean; onClose: () => void
   const voiceT = useRef(0);
   const [fonts, setFonts] = useState(false);
   const [dicts, setDicts] = useState(false);
+  const [voices, setVoices] = useState(false);
   const [about, setAbout] = useState(false);
   const [news, setNews] = useState(false);
   const [adv, setAdv] = useState(false);
@@ -102,6 +104,21 @@ export function Settings({ open, onClose }: { open: boolean; onClose: () => void
             }}
           />
         </div>
+        <button className="row" style={{ width: '100%', textAlign: 'left' }} onClick={() => setVoices(true)}>
+          <Icon name="voice" />
+          <div className="grow">
+            <div className="row-label">{tr("Voice for each language")}</div>
+            <div className="row-sub">
+              {VOICE_LANGS.filter((l) => s.voiceByLang?.[l.code])
+                .map((l) => {
+                  const v = s.voiceByLang![l.code];
+                  return `${l.label} · ${NEURAL_VOICES.find((x) => NEURAL_PREFIX + x.id === v)?.label ?? tr('phone')}`;
+                })
+                .join(', ') || tr('Asked the first time you listen to a book in a language')}
+            </div>
+          </div>
+          <Icon name="right" size={18} />
+        </button>
         <button className="row" style={{ width: '100%', textAlign: 'left' }} onClick={() => setFonts(true)}>
           <Icon name="text" />
           <div className="grow">
@@ -354,7 +371,7 @@ export function Settings({ open, onClose }: { open: boolean; onClose: () => void
         <div className="section-label">{tr("data")}</div>
         <StorageTools />
         <div className="settings-actions">
-          <button className="pill ghost" onClick={() => void import("../lib/samples").then(m => m.addSamples(Date.now())).then(() => toast("Sample books added"))}>{tr("Add optional sample books")}</button><button className="pill ghost" onClick={() => { if (window.confirm("Download a studio reading voice? This may use tens of megabytes. Use Wi-Fi if data is limited.")) void ensureNaturalVoice(s.lang, { force: true }); }}>{tr("Download reading voice")}</button>
+          <button className="pill ghost" onClick={() => void import("../lib/samples").then(m => m.addSamples(Date.now())).then(() => toast("Sample books added"))}>{tr("Add optional sample books")}</button>
         </div>
         <div style={{ textAlign: 'center', padding: '26px 0 10px' }} className="mono muted">
           <div style={{ fontSize: 11 }}>{tr("frogity ")}{displayVersion()}{tr(" · free · no ads · no accounts · no tracking")}</div>
@@ -363,6 +380,7 @@ export function Settings({ open, onClose }: { open: boolean; onClose: () => void
       </div>
       <FontsSheet open={fonts} onClose={() => setFonts(false)} />
       <DictsSheet open={dicts} onClose={() => setDicts(false)} />
+      <VoicePrefSheet open={voices} onClose={() => setVoices(false)} lang={VOICE_LANGS.some((l) => l.code === s.lang) ? s.lang : 'en'} />
       <About open={about} onClose={() => setAbout(false)} />
       <WhatsNew open={news} version={APP_VERSION} onClose={() => setNews(false)} />
     </Sheet>

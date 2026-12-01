@@ -441,22 +441,6 @@ export async function search(source: SourceId, q: string, page = 1): Promise<Pag
   return r;
 }
 
-/** Warm the first screens in the background so opening "Find free books" shows something at once. */
-export function prefetch() {
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
-  const jobs: [SourceId, string][] = [
-    ['books', ''],
-    ['textbooks', ''],
-    ['papers', 'cat:cs.AI'],
-  ];
-  jobs.forEach(([s, q], i) =>
-    setTimeout(async () => {
-      const have = await peek(s, q);
-      if (!have?.fresh) search(s, q).catch(() => {});
-    }, 2500 * (i + 1)),
-  );
-}
-
 // A browser-like identity: some of these sites turn away the bare "okhttp" / "Dalvik" one the phone's own network stack sends.
 const BROWSER_HEADERS = {
   'User-Agent': 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36',

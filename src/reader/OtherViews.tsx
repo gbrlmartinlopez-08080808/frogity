@@ -1,7 +1,6 @@
 import { tr } from '../lib/i18n';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SheetData } from '../lib/formats/flow';
-import { blobToAscii } from '../lib/ascii';
 import { escapeHtml } from '../lib/sanitize';
 import { Segmented } from '../ui/kit';
 
@@ -204,13 +203,4 @@ export function BinaryView({ hex, size, onAsText }: { hex: string; size: number;
       <button className="pill ghost" onClick={onAsText}>{tr("Try opening as text")}</button>
     </div>
   );
-}
-
-export function AsciiCover({ blob, cols = 46 }: { blob?: Blob; cols?: number }) {
-  const [art, setArt] = useState('');
-  useEffect(() => {
-    if (!blob) return;
-    blobToAscii(blob, cols).then(setArt, () => setArt(''));
-  }, [blob, cols]);
-  return <pre>{art}</pre>;
 }

@@ -445,3 +445,56 @@ test('Liquid: a book without a contents page is given one at its start, each ent
   });
   expect(top).toBe('4.1 Nesting Algorithm');
 });
+
+test('the first book in a language asks for its voice once; the choice holds for every book in it and shows in Settings', async ({ page }) => {
+  test.setTimeout(90000);
+  const errors = watch(page);
+  await openFresh(page);
+  const es = Array.from({ length: 20 }, () => 'El viejo pescador caminaba por la playa cuando el sol se escondía detrás de las montañas. Los niños del pueblo corrían hacia él para escuchar sus historias sobre el mar.').join('\n\n');
+  await page.evaluate(async (t) => {
+    const lib = await import('/src/lib/library.ts');
+    await lib.importText('# Primero\n\n' + t, 'Primero');
+    await lib.importText('# Segundo\n\n' + t, 'Segundo');
+  }, es);
+  await page.reload();
+  await page.getByRole('button', { name: 'Add', exact: true }).waitFor();
+  const listen = async (name: string) => {
+    await page.evaluate((n) => ([...document.querySelectorAll('.shelf-row')].find((r) => r.textContent?.includes(n)) as HTMLElement | undefined)?.click(), name);
+    await page.locator('.flow p').first().waitFor();
+    await page.waitForTimeout(800);
+    if (!(await page.locator('.r-dock .seg button', { hasText: 'Listen' }).evaluate((e) => e.getBoundingClientRect().bottom < innerHeight))) await page.mouse.click(195, 420);
+    await page.waitForTimeout(400);
+    await page.locator('.r-dock .seg button', { hasText: 'Listen' }).click();
+    await page.waitForTimeout(1200);
+  };
+  await listen('Primero');
+  await expect(page.getByText('A voice for books in Español')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Dave/ })).toBeVisible();
+  // the play button is a rounded rectangle, a little smaller than before
+  const box = await page.locator('.listen-ctrl .big').boundingBox();
+  expect(box!.width).toBeGreaterThan(box!.height);
+  expect(box!.height).toBeLessThan(50);
+  await page.getByRole('button', { name: /The phone’s own voice/ }).click();
+  await page.waitForTimeout(600);
+  expect(await page.evaluate(async () => (await import('/src/lib/store.ts')).getState().settings.voiceByLang)).toEqual({ es: 'phone' });
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(1200);
+  // another Spanish book: not asked again
+  await listen('Segundo');
+  await expect(page.getByText('A voice for books in Español')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(1200);
+  // Settings lists it, and the voice for any language can be changed there
+  await page.evaluate(() => (document.querySelector('.dock button[aria-label="Settings"]') as HTMLElement | null)?.click());
+  const row = page.locator('.settings .row', { hasText: 'Voice for each language' });
+  await expect(row).toContainText('Español · phone');
+  await row.click();
+  await expect(page.getByText('Voice for each language').last()).toBeVisible();
+  await page.getByRole('radio', { name: 'Français' }).click();
+  await expect(page.getByRole('button', { name: /^Siwis/ }).first()).toBeVisible();
+  await page.getByRole('button', { name: /The phone’s own voice/ }).click();
+  await page.waitForTimeout(400);
+  expect(await page.evaluate(async () => (await import('/src/lib/store.ts')).getState().settings.voiceByLang)).toEqual({ es: 'phone', fr: 'phone' });
+  await noCrash(page);
+  expect(errors).toEqual([]);
+});

@@ -215,7 +215,6 @@ export function isStale(savedAt: number, data?: { generated?: string }, now = ne
 
 export async function loadDaily(onNewer: (d: Loaded) => void, force = false): Promise<Loaded> {
   const saved = await db.get<{ at: number; data: Daily }>('kv', 'daily').catch(() => undefined);
-  const age = saved ? Date.now() - saved.at : Infinity;
   if (saved && !force && !isStale(saved.at, saved.data)) return { data: tidy(saved.data), fresh: true, offline: false };
   const net = fetchDaily().then(
     (data) => ({ data, fresh: true, offline: false }) as Loaded,

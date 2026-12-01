@@ -435,9 +435,9 @@
   margin-top: 8px;
 }
 .listen-ctrl .big {
-  width: 58px;
-  height: 58px;
-  border-radius: 50%;
+  width: 54px;
+  height: 42px;
+  border-radius: 13px;
   background: currentColor;
   display: grid;
   place-items: center;
@@ -1615,8 +1615,8 @@
   margin: 6px 6px 2px;
 }
 .listen-ctrl .big {
-  width: 60px;
-  height: 60px;
+  width: 54px;
+  height: 42px;
   flex: none;
 }
 .listen-ctrl .sm {
@@ -1773,7 +1773,10 @@
   gap: 5px;
 }
 .listen-chips button:last-child {
-  flex: 0 0 56px;
+  flex: 0 0 46px;
+}
+.listen-chips button {
+  gap: 4px;
 }
 
 /* ------------------------------------------------------------------ Froggy (the reading companion) */

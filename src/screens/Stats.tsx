@@ -6,7 +6,7 @@ import { plantStage } from '../lib/ascii';
 import { lightsFor, renderGlobe } from '../lib/globe';
 import { Icon } from '../ui/Icon';
 import { FlapCount } from '../ui/Flap';
-import { Pixel, Ruler, Sheet, toast } from '../ui/kit';
+import { Pixel, Sheet, toast } from '../ui/kit';
 import { Ring } from './Library';
 import { cheer, displayName } from '../lib/cheer';
 import { harvestRecent, type Harvest } from '../lib/harvest';
@@ -264,7 +264,6 @@ export function StatsBubble({ open, onClose, reward, onRewardDone }: { open: boo
   );
   const lights = useMemo(() => lightsFor(readingDays, reward ?? dayKey()), [readingDays, reward]);
   const msg = [...MESSAGES].reverse().find(([n]) => info.current >= n)?.[1] ?? MESSAGES[0][1];
-  const todayDone = info.today >= COUNT_MS;
   const met = info.today >= goal;
   const words = cheer({ name: settings.name, todayMs: info.today, goalMs: goal, days, streak: info.current, docs, harvest });
   const quote = useMemo(() => pickQuote(docs, harvest), [docs, harvest]);

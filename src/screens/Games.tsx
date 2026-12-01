@@ -98,13 +98,6 @@ function Intro({ variant, onGo }: { variant: Variant; onGo: () => void }) {
   );
 }
 const introKey = (v: Variant) => `game:intro:${v}`;
-const seenIntro = (v: Variant) => {
-  try {
-    return !!localStorage.getItem(introKey(v));
-  } catch {
-    return true;
-  }
-};
 
 function Run({ variant, onClose }: { variant: Variant; onClose: () => void }) {
   const [seconds, setSeconds] = useState(0);

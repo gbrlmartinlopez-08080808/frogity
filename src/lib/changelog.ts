@@ -16,6 +16,21 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    v: '8.0.3',
+    date: '2026-12-01',
+    areas: [
+      {
+        dir: 'listen',
+        items: [
+          { file: 'voices', what: 'Each language has its own voice. The first time you listen to a book in a new language, you choose the voice for every book in it.' },
+          { file: 'ready', what: 'Your natural voice downloads and loads in the background as soon as a book in its language opens, so Listen starts in it straight away. Until then, the phone’s own voice reads.' },
+          { file: 'settings', what: 'Change the voice for any language in Settings → Voice for each language.' },
+          { file: 'play', what: 'A smaller play button, shaped to its icon.' },
+        ],
+      },
+    ],
+  },
+  {
     v: '8.0.2',
     date: '2026-11-28',
     areas: [

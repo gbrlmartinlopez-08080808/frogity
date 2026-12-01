@@ -75,29 +75,6 @@ function slideTo(sc: HTMLElement, to: number, animate: boolean) {
 }
 
 // ----------------------------------------------------------------------------------------------------------------- curl
-interface Pt {
-  x: number;
-  y: number;
-}
-/** the part of a polygon on one side of a line (n·p ≤ c is "behind" the line, n·p ≥ c is "ahead") */
-function clipPoly(poly: Pt[], n: Pt, c: number, ahead: boolean): Pt[] {
-  const side = (p: Pt) => (ahead ? 1 : -1) * (n.x * p.x + n.y * p.y - c);
-  const out: Pt[] = [];
-  for (let i = 0; i < poly.length; i++) {
-    const a = poly[i];
-    const b = poly[(i + 1) % poly.length];
-    const sa = side(a);
-    const sb = side(b);
-    if (sa >= 0) out.push(a);
-    if ((sa >= 0) !== (sb >= 0)) {
-      const k = sa / (sa - sb);
-      out.push({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k });
-    }
-  }
-  return out;
-}
-const css = (p: Pt[]) => (p.length < 3 ? 'polygon(0 0, 0 0, 0 0)' : `polygon(${p.map((q) => `${q.x.toFixed(1)}px ${q.y.toFixed(1)}px`).join(',')})`);
-
 const MAX_NODES = 24000; // a book bigger than this slides instead (a copy of it would be too heavy)
 
 interface Curl {

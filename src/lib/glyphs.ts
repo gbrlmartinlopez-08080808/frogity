@@ -14,7 +14,6 @@ export function legendFor(goalMin: number): { ch: string; from: number }[] {
   for (let i = 1; i < raw.length; i++) if (raw[i].from <= raw[i - 1].from) raw[i].from = raw[i - 1].from + 1;
   return raw;
 }
-export const GLYPHS = legendFor(15);
 
 export interface Glyph {
   ch: string;

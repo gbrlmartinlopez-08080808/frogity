@@ -157,22 +157,46 @@ async function save(d: FileSystemDirectoryHandle, name: string, from: string | s
   await w.close();
 }
 
-export async function neuralDownload(id: VoiceId, onProgress: (fraction: number) => void): Promise<void> {
-  const needRt = !(await runtimeReady());
-  const total = (needRt ? 29_300_000 : 0) + (NEURAL_VOICES.find((v) => v.id === id)?.mb ?? 63) * 1_000_000;
-  let got = 0;
-  const bump = (n: number) => onProgress(Math.min(0.99, (got += n) / total));
-  if (needRt) {
+let rtLoad: Promise<void> | null = null;
+/** the speech engine's files, fetched once even when two voices are asked for at the same time */
+function ensureRuntime(bump: (n: number) => void) {
+  rtLoad ??= (async () => {
+    if (await runtimeReady()) return;
     const d = await dir('piper-rt', true);
     for (const f of RUNTIME) await save(d, f.name, f.urls, bump);
     await (await d.getFileHandle('rt.ok', { create: true })).createWritable().then((w) => w.close());
-  }
-  const d = await dir('piper', true);
-  const bases = [`${HF}/${voicePath(id)}.onnx`, `${HF2}/${voicePath(id)}.onnx`];
-  await save(d, `${id}.onnx.json`, bases.map((b) => `${b}.json`), bump);
-  await save(d, `${id}.onnx`, bases, bump);
-  onProgress(1);
+  })().finally(() => (rtLoad = null));
+  return rtLoad;
 }
+
+const inflight = new Map<VoiceId, { p: Promise<void>; subs: Set<(f: number) => void> }>();
+/** Downloads a voice (and the engine, the first time). Asked for again while it is downloading, the same download is shared. */
+export function neuralDownload(id: VoiceId, onProgress: (fraction: number) => void): Promise<void> {
+  let job = inflight.get(id);
+  if (!job) {
+    const subs = new Set<(f: number) => void>();
+    const tell = (f: number) => subs.forEach((s) => s(f));
+    const p = (async () => {
+      const needRt = !(await runtimeReady());
+      const total = (needRt ? 29_300_000 : 0) + (NEURAL_VOICES.find((v) => v.id === id)?.mb ?? 63) * 1_000_000;
+      let got = 0;
+      const bump = (n: number) => tell(Math.min(0.99, (got += n) / total));
+      if (needRt) await ensureRuntime(bump);
+      const d = await dir('piper', true);
+      const bases = [`${HF}/${voicePath(id)}.onnx`, `${HF2}/${voicePath(id)}.onnx`];
+      await save(d, `${id}.onnx.json`, bases.map((b) => `${b}.json`), bump);
+      await save(d, `${id}.onnx`, bases, bump);
+      tell(1);
+    })().finally(() => inflight.delete(id));
+    job = { p, subs };
+    inflight.set(id, job);
+  }
+  const j = job;
+  j.subs.add(onProgress);
+  return j.p.finally(() => j.subs.delete(onProgress));
+}
+/** a voice that is downloading right now */
+export const neuralDownloading = (id: VoiceId) => inflight.has(id);
 
 export async function neuralRemove(id: VoiceId) {
   try {

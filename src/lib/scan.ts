@@ -9,7 +9,6 @@ import * as db from './db';
 import { getFile } from './library';
 import { openPdfBlob } from './formats/pdf';
 import { markContentsRuns, pdfToLiquid, type LBlock } from './formats/liquidPdf';
-import { mapLimit } from './ocrpage';
 import { slice } from './ocr';
 import type { DocMeta } from './types';
 

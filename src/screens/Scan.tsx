@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from 'react';
 import * as db from '../lib/db';
 import { saveDoc } from '../lib/store';
 import { generatedCover } from '../lib/library';
-import { escapeHtml } from '../lib/sanitize';
 import type { DocMeta } from '../lib/types';
 import { Icon } from '../ui/Icon';
 import { PixelBar, PixelLoader, Sheet, Toggle, toast } from '../ui/kit';

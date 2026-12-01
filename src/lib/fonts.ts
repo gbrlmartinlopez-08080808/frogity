@@ -23,8 +23,6 @@ export const FONTS: FontDef[] = [
   { id: 'device', name: 'Device', family: "'Noto Serif', Georgia, serif", kind: 'serif', scale: 0.96, note: 'your phone’s serif' },
 ];
 
-export const DEFAULT_FAVES = ['garamond', 'literata', 'inter', 'mono'];
-
 export const fontById = (id: string): FontDef => FONTS.find((f) => f.id === id) ?? FONTS[0];
 
 /** Old saved values from v1. */

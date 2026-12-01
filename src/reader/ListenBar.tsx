@@ -1,9 +1,11 @@
 import { tr } from '../lib/i18n';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { bestVoice, detectLanguage, LANG_NAME, listVoices, openVoiceInstall, queueSpeak, speak, speechText, stopSpeaking, ttsAvailable, type Voice } from '../lib/tts';
+import { bestVoice, detectLanguage, LANG_NAME, listVoices, openVoiceInstall, queueSpeak, speechText, stopSpeaking, ttsAvailable, type Voice } from '../lib/tts';
 import { NEURAL_PREFIX, NEURAL_VOICES, NeuralPlayer, sharedEngine, isNeural, lighterThan, neuralDownload, neuralId, neuralStored, neuralSupported } from '../lib/neural';
 import { VoiceSheet } from './VoiceSheet';
+import { VoicePrefSheet } from './VoicePrefSheet';
+import { LANG_CODES, bookLang, hasNaturalVoices, voicePref } from '../lib/voices';
 import { Scrub } from './Scrub';
 import { goPage } from './paged';
 import { firstVisibleSentence, isReferenceLine, markSaying, referenceRanges, sentenceAtPoint, sentenceRaw, sentenceText, spansOf, wrapSentences } from './dom';
@@ -30,7 +32,8 @@ interface Props {
 const SLEEP = [0, 10, 20, 30, 60];
 /** The reading language chips: auto first, then the languages with natural voices. */
 const LANG_CYCLE = ['auto', 'en', 'es', 'fr', 'de', 'it', 'pt'];
-const LANG_CODES: Record<string, string> = { en: 'en-US', es: 'es-ES', fr: 'fr-FR', de: 'de-DE', it: 'it-IT', pt: 'pt-PT' };
+/** languages whose voice was already asked about since the app opened (a "decide later" is not asked again at once) */
+const askedLangs = new Set<string>();
 
 export function ListenBar({ root, scroller, startAt, onPlaying, docId, title = 'Frogity', coverId, barSlot }: Props) {
   const settings = useStore((s) => s.settings);
@@ -39,6 +42,7 @@ export function ListenBar({ root, scroller, startAt, onPlaying, docId, title = '
   const [playing, setPlaying] = useState(false);
   const [pop, setPop] = useState<'speed' | null>(null);
   const [voiceSheet, setVoiceSheet] = useState(false);
+  const [prefSheet, setPrefSheet] = useState(false);
   const [batterySheet, setBatterySheet] = useState(false);
   const [voices, setVoices] = useState<Voice[]>([]);
   const [sleep, setSleep] = useState(0);
@@ -74,7 +78,7 @@ export function ListenBar({ root, scroller, startAt, onPlaying, docId, title = '
     setTotal(n);
     refs.current = referenceRanges(root, n);
     const forced = localStorage.getItem('lang:' + docId);
-    const found = forced && forced !== 'auto' ? LANG_CODES[forced] ?? forced : detectLanguage(root.textContent ?? '').lang;
+    const found = bookLang(docId, () => root.textContent ?? '');
     lang.current = found;
     setLangTag(found);
     setLangAuto(!forced || forced === 'auto');
@@ -125,19 +129,30 @@ export function ListenBar({ root, scroller, startAt, onPlaying, docId, title = '
     } else if (media.current) mediaUpdate({ title, subtitle, playing });
   }, [playing, Math.floor(idx / 8)]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // load the studio voice as soon as listening opens, so pressing play starts at once
+  // the natural voice for this book's language is loaded as soon as listening opens (if the book did not already load it)
+  const prefNow = settings.voiceByLang?.[langTag.slice(0, 2)];
   useEffect(() => {
-    const v = settings.ttsVoice;
-    if (!isNeural(v) || !neuralSupported() || neuralBroken.current) return;
-    // the first engine first, then the helper (so the first one never competes for the phone while it loads)
-    // the voice loads while the reader looks at the controls; pressing play never waits for it (the phone's voice covers)
-    const t = setTimeout(() => sharedEngine.init(neuralId(v)).catch(() => {}), 300);
+    if (!isNeural(prefNow) || !neuralSupported() || neuralBroken.current || !stored.includes(neuralId(prefNow))) return;
+    const t = setTimeout(() => sharedEngine.init(neuralId(prefNow)).catch(() => {}), 300);
     return () => clearTimeout(t);
-  }, [settings.ttsVoice]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [prefNow, stored]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // the first book in a language with natural voices: which voice should read books in it?
+  useEffect(() => {
+    const dl = langTag.slice(0, 2);
+    if (!total || !hasNaturalVoices(dl) || voicePref(dl) || askedLangs.has(dl)) return;
+    askedLangs.add(dl);
+    const t = setTimeout(() => setPrefSheet(true), 450);
+    return () => clearTimeout(t);
+  }, [langTag, total]);
 
   useEffect(() => {
     listVoices().then(setVoices);
     neuralStored().then(setStored);
+    // a natural voice finished downloading in the background: it can be used now
+    const got = () => void neuralStored().then(setStored);
+    window.addEventListener('frogity:voice', got);
+    return () => window.removeEventListener('frogity:voice', got);
   }, []);
   useEffect(() => {
     bestRef.current = bestVoice(voices, lang.current)?.id;
@@ -196,6 +211,14 @@ export function ListenBar({ root, scroller, startAt, onPlaying, docId, title = '
   const resolveVoice = (): string | undefined => {
     const chosen = opts.current.ttsVoice;
     const dl = lang.current.slice(0, 2);
+    // the voice chosen for this language: a natural one once it is on the phone (the phone's voice reads while it downloads)
+    const pref = opts.current.autoVoice === false ? undefined : opts.current.voiceByLang?.[dl];
+    if (pref === 'phone') return bestVoice(voices, lang.current)?.id;
+    if (pref && (isNeural(pref) ? storedRef.current.includes(neuralId(pref)) : voices.some((v) => v.id === pref))) return pref;
+    if (isNeural(pref)) {
+      const other = NEURAL_VOICES.find((v) => v.lang.slice(0, 2) === dl && storedRef.current.includes(v.id));
+      return other ? NEURAL_PREFIX + other.id : bestVoice(voices, lang.current)?.id;
+    }
     const cl = !chosen ? dl : isNeural(chosen) ? NEURAL_VOICES.find((v) => NEURAL_PREFIX + v.id === chosen)?.lang.slice(0, 2) : voices.find((v) => v.id === chosen)?.lang.slice(0, 2);
     if (chosen && (opts.current.autoVoice === false || !cl || cl === dl)) return chosen;
     const mine = NEURAL_VOICES.filter((v) => v.lang.slice(0, 2) === dl && storedRef.current.includes(v.id)).sort((x, y) => Number(y.lang === lang.current) - Number(x.lang === lang.current) || Number(!!y.rec) - Number(!!x.rec))[0];
@@ -206,13 +229,13 @@ export function ListenBar({ root, scroller, startAt, onPlaying, docId, title = '
   const told = useRef('');
   const tellVoice = () => {
     const dl = lang.current.slice(0, 2);
-    if (told.current === dl || dl === 'en') return;
+    if (told.current === dl || dl === 'en' || voicePref(dl)) return;
     told.current = dl;
     const name = LANG_NAME[dl] ?? dl;
     const natural = NEURAL_VOICES.some((v) => v.lang.slice(0, 2) === dl);
     if (storedRef.current.some((id) => NEURAL_VOICES.find((v) => v.id === id)?.lang.slice(0, 2) === dl)) return;
-    if (bestVoice(voices, lang.current)) return toast(`Reading in ${name} with the phone’s ${name} voice${natural ? ' · a natural one is in Voice' : ''}`, undefined, natural ? () => setVoiceSheet(true) : undefined);
-    toast(natural ? `This book is in ${name}. Get a natural ${name} voice →` : `This book is in ${name} but the phone has no ${name} voice. Install one →`, undefined, () => (natural ? setVoiceSheet(true) : openVoiceInstall()));
+    if (bestVoice(voices, lang.current)) return toast(`Reading in ${name} with the phone’s ${name} voice${natural ? ' · a natural one is in Voice' : ''}`, undefined, natural ? () => setPrefSheet(true) : undefined);
+    toast(natural ? `This book is in ${name}. Get a natural ${name} voice →` : `This book is in ${name} but the phone has no ${name} voice. Install one →`, undefined, () => (natural ? setPrefSheet(true) : openVoiceInstall()));
   };
 
   /** Skips what is not worth hearing: rows of numbers, formulas, table cells. */
@@ -668,11 +691,30 @@ export function ListenBar({ root, scroller, startAt, onPlaying, docId, title = '
       }
       if (my !== token.current) return;
       tellVoice();
+      runVoice.current = chosen;
       if (isNeural(chosen) && !neuralBroken.current && !neuralSlow.current) return runNeural(from, my, chosen, n, offset);
       await runSystem(from, my, n, offset, chosen);
     },
     [root, docId, onPlaying], // eslint-disable-line react-hooks/exhaustive-deps
   );
+
+  // the natural voice for this language became ready (downloaded and loaded) while the phone's voice was reading: it takes over
+  const runVoice = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    const ready = (e: Event) => {
+      const id = (e as CustomEvent<{ id: string }>).detail?.id;
+      if (!playing || !id || isNeural(runVoice.current) || neuralBroken.current || neuralSlow.current) return;
+      void neuralStored().then((list) => {
+        storedRef.current = list;
+        setStored(list);
+        if (resolveVoice() !== NEURAL_PREFIX + id) return;
+        toast(`${NEURAL_VOICES.find((v) => v.id === id)?.label ?? ''} ${tr('is ready — reading on with it')}`);
+        restartAtCurrent();
+      });
+    };
+    window.addEventListener('frogity:voice-ready', ready);
+    return () => window.removeEventListener('frogity:voice-ready', ready);
+  }, [playing]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const pause = useCallback(() => {
     clearTimeout(skipTimer.current);
@@ -895,7 +937,7 @@ export function ListenBar({ root, scroller, startAt, onPlaying, docId, title = '
           }}
           aria-label={playing ? 'Pause' : 'Play'}
         >
-          <Icon name={playing ? 'pause' : 'play'} size={26} stroke={2.6} />
+          <Icon name={playing ? 'pause' : 'play'} size={24} stroke={2.6} />
         </button>
         <button className="sm" onClick={() => skip(1)} aria-label={tr("Next sentence")}>
           <Icon name="next" size={22} />
@@ -979,10 +1021,23 @@ export function ListenBar({ root, scroller, startAt, onPlaying, docId, title = '
         refreshStored={async () => setStored(await neuralStored())}
         voices={voices}
         bestId={bestRef.current}
+        current={using}
         onPicked={() => {
           neuralBroken.current = false;
           neuralSlow.current = false;
           restartAtCurrent();
+        }}
+      />
+      <VoicePrefSheet
+        open={prefSheet}
+        first
+        lang={docLang}
+        onClose={() => setPrefSheet(false)}
+        onChosen={(v) => {
+          neuralBroken.current = false;
+          neuralSlow.current = false;
+          // a voice already on the phone reads from the sentence being heard; one still downloading takes over when it is ready
+          if (!isNeural(v) || storedRef.current.includes(neuralId(v))) restartAtCurrent();
         }}
       />
     </div>

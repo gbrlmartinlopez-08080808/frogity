@@ -2,13 +2,12 @@ import { tr } from '../lib/i18n';
 import { prefetch } from '../lib/pdfCache';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore, removeDoc, patchDoc, streakInfo, dayKey, COUNT_MS } from '../lib/store';
-import { coverUrl, coverInfo, ago, formatSize, getFile, refreshCover } from '../lib/library';
+import { coverUrl, coverInfo, ago, formatSize, getFile } from '../lib/library';
 import { KIND_LABEL } from '../lib/formats/detect';
 import type { DocMeta } from '../lib/types';
 import { ConfirmSheet, Tick } from '../ui/Confirm';
 import { JobMark } from './ScanBadge';
 import { Icon } from '../ui/Icon';
-import { FlapCount } from '../ui/Flap';
 import { Pixel, Screws, Sheet, toast } from '../ui/kit';
 import { ASCII } from '../lib/ascii';
 import { HomeTabs } from './HomeTabs';
@@ -144,7 +143,6 @@ export function Library({
   const [coverFor, setCoverFor] = useState<DocMeta | null>(null);
   const settings = useStore((s) => s.settings);
   const days = useStore((s) => s.days);
-  const readCount = useStore((s) => s.readIds.length);
   const [burn, setBurn] = useState(0);
   const [searchText, setSearchText] = useState<Record<string, string>>({});
   useEffect(() => {

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { NEURAL_PREFIX, NEURAL_VOICES, TIER_INFO, VOICE_LANGS, neuralDownload, neuralRemove, sampleUrl, type NeuralVoice, type Tier } from '../lib/neural';
 import { openVoiceInstall, type Voice } from '../lib/tts';
 import { updateSettings, useStore } from '../lib/store';
+import { setVoicePref } from '../lib/voices';
 import { isNative } from '../lib/native';
 import { Icon } from '../ui/Icon';
 import { Sheet, Toggle, toast } from '../ui/kit';
@@ -21,6 +22,7 @@ export function VoiceSheet({
   refreshStored,
   voices,
   bestId,
+  current,
   onPicked,
 }: {
   open: boolean;
@@ -30,6 +32,8 @@ export function VoiceSheet({
   refreshStored: () => Promise<void>;
   voices: Voice[];
   bestId?: string;
+  /** the voice reading this book now */
+  current?: string;
   onPicked: () => void;
 }) {
   const s = useStore((x) => x.settings);
@@ -78,12 +82,13 @@ export function VoiceSheet({
       toast(`${v.label} is ready`);
     }
     await updateSettings({ ttsVoice: NEURAL_PREFIX + v.id });
+    await setVoicePref(v.lang.slice(0, 2), NEURAL_PREFIX + v.id); // and it becomes the voice for its language
     onClose();
     onPicked();
   };
   const row = (v: NeuralVoice) => {
     const have = stored.includes(v.id);
-    const on = s.ttsVoice === NEURAL_PREFIX + v.id;
+    const on = (current ?? s.ttsVoice) === NEURAL_PREFIX + v.id;
     const busy = dl?.id === v.id;
     return (
       <div key={v.id} className="voice-row">
@@ -127,7 +132,7 @@ export function VoiceSheet({
       <div className="sheet-body">
         <div className="vnow">
           <small className="mono muted">{tr("reading with")}</small>
-          <b>{nameOf(s.ttsVoice)}</b>
+          <b>{nameOf(current ?? s.ttsVoice)}</b>
         </div>
         <div className="row" style={{ padding: '4px 0 10px' }}>
           <div className="grow">
@@ -188,6 +193,7 @@ export function VoiceSheet({
                       className="action"
                       onClick={async () => {
                         await updateSettings({ ttsVoice: v.id });
+                        await setVoicePref(v.lang.slice(0, 2).toLowerCase(), v.id);
                         onClose();
                         onPicked();
                       }}
@@ -197,7 +203,7 @@ export function VoiceSheet({
                       </span>
                       <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{v.name}</span>
                       {v.natural && <span className="mono" style={{ fontSize: 10, opacity: 0.6 }}>{tr("natural")}</span>}
-                      {(s.ttsVoice === v.id || (!s.ttsVoice && bestId === v.id)) && <Icon name="check" />}
+                      {((current ?? s.ttsVoice) === v.id || (!(current ?? s.ttsVoice) && bestId === v.id)) && <Icon name="check" />}
                     </button>
                   ))}
               </div>

@@ -4,7 +4,6 @@ import { pickWord, rng, slingLevel, wordLevel } from '../lib/games';
 import { ANSWERS, GUESSES } from '../data/words';
 import { froggyFace, type Mood } from '../lib/froggy';
 import { tap } from '../lib/native';
-import { Icon } from '../ui/Icon';
 
 const dayNo = () => Math.floor(Date.now() / 864e5);
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));

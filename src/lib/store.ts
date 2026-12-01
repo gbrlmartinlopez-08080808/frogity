@@ -70,6 +70,12 @@ export async function init() {
     merged.v = 3;
     db.put('kv', 'settings', merged);
   }
+  if (!merged.voiceByLang) {
+    // the natural voice chosen before voices were kept per language becomes the one for its language
+    const nv = merged.ttsVoice?.startsWith('neural:') ? merged.ttsVoice.slice(7).slice(0, 2) : '';
+    merged.voiceByLang = nv ? { [nv]: merged.ttsVoice! } : {};
+    db.put('kv', 'settings', merged);
+  }
   set({
     ready: true,
     docs: sortDocs(docs),
@@ -217,12 +223,6 @@ const parseDay = (k: string) => {
   return new Date(y, m - 1, d);
 };
 
-/** Monday of the week a day falls in (weeks run Monday to Sunday). */
-const weekOf = (d: Date) => {
-  const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  x.setDate(x.getDate() - ((x.getDay() + 6) % 7));
-  return dayKey(x);
-};
 
 /** Days a free freeze takes to come back after it was used. */
 export const FREEZE_DAYS = 15;

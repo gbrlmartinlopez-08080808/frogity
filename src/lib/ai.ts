@@ -133,7 +133,6 @@ export async function ask(opts: { title: string; docId?: string; passages: strin
   const whole = passages.join('\n');
   // a short document goes in whole; a long one as the passages that matter (or evenly spread, for "summarise")
   const excerpts = selection ? [selection] : whole.length <= 6000 ? [whole] : SUMMARY.test(question) ? sample(passages, 10) : retrieve(passages, question + ' ' + history.slice(-2).filter((m) => m.role === 'user').map((m) => m.content).join(' '), 6);
-  const context = excerpts.join('\n---\n').slice(0, 10_000);
   const system =
     `You are Froggy, the small, friendly frog who keeps a reader company inside a reading app. You are warm, plain-spoken and a little playful, never gushing, and you never use emoji. The reader is looking at the document “${title}”${lang ? ` (written in ${lang})` : ''}. ` +
     `Answer using the excerpts below. If the excerpts do not contain the answer, say so briefly and offer what you do know, clearly marked as general knowledge. ` +

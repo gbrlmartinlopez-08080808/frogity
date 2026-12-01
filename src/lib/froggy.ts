@@ -18,7 +18,6 @@ const FACES: Record<Mood, [string, string, string]> = {
   dizzy: ['  _   _  ', ` ${eyes} `, '(  ~~~  )'],
   sleepy: ['  _   _  ', ` ${eyes} zZ`, '(   -   )'],
 };
-export const MOODS = Object.keys(FACES) as Mood[];
 
 /** The face as text. `blink` closes the eyes; `mouth` replaces the mouth character (used for talking). */
 export function froggyFace(mood: Mood = 'neutral', opts: { blink?: boolean; mouth?: string } = {}): string {
