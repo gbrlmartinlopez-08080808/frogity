@@ -73,6 +73,8 @@ export interface Bookmark {
   page?: number;
   /** placed by the app when you stop reading (one per document, always the latest) */
   auto?: boolean;
+  /** in a flowing view: the number of the block (paragraph, heading…) at the top of the screen when it was placed */
+  block?: number;
 }
 
 export type ReaderTheme = 'paper' | 'white' | 'dusk' | 'night';

@@ -10,6 +10,7 @@ import { onBack, setStatusBar, shareFile, shareText, tap } from '../lib/native';
 import { ConfirmSheet } from '../ui/Confirm';
 import { LiquidIntro, LiquidStatus, ViewButton } from './LiquidStatus';
 import { foldSources } from './sources';
+import { fixLigatures, joinContinuations } from './tidy';
 import { openCached } from '../lib/pdfCache';
 import { EdgeScrub, Scrub } from './Scrub';
 import { FrEditor } from './FrEditor';
@@ -525,6 +526,8 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
   };
 
   const afterLiquid = (root: HTMLElement) => {
+    joinContinuations(root);
+    fixLigatures(root);
     foldSources(root);
     bookLang(root);
     if (isPdf) {
@@ -956,6 +959,45 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
       el.scrollIntoView({ block, behavior: smooth ? 'smooth' : 'auto' });
     }
   };
+  /**
+   * Goes to a part of the book and stays there: on a phone the page can still be settling after the jump (letters loading,
+   * pictures taking their size, far parts of a long book being laid out), which would carry the reader off. For a moment after
+   * the jump the place is checked and put back, unless the reader starts moving the page.
+   */
+  const settleJump = useRef(() => {});
+  const jumpTo = (el: Element | null | undefined) => {
+    if (!el || !scroller) return false;
+    settleJump.current();
+    if (live.current.paged) {
+      goPage(scroller, pageOf(scroller, el), false);
+      return true;
+    }
+    windowed.current?.reveal(el);
+    const want = () => scroller.scrollTop + el.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+    scroller.scrollTop = want();
+    let stop = false;
+    const quit = () => (stop = true);
+    const t0 = performance.now();
+    const check = () => {
+      if (stop || !el.isConnected) return done();
+      const off = el.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+      if (Math.abs(off) > 3) scroller.scrollTop = want();
+      if (performance.now() - t0 < 1600) raf = requestAnimationFrame(check);
+      else done();
+    };
+    let raf = requestAnimationFrame(check);
+    const evs = ['touchstart', 'wheel', 'pointerdown', 'keydown'] as const;
+    const done = () => {
+      cancelAnimationFrame(raf);
+      evs.forEach((n) => scroller.removeEventListener(n, quit));
+    };
+    evs.forEach((n) => scroller.addEventListener(n, quit, { passive: true }));
+    settleJump.current = () => {
+      stop = true;
+      done();
+    };
+    return true;
+  };
 
   const close = () => {
     clearTimeout(saveT.current);
@@ -1245,6 +1287,11 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
     const b: Bookmark = { id: auto ? 'auto' : db.uid(), docId: id, progress: isPdf && !liquid ? page / (doc.pages || 1) : prog, label: label || `${Math.round(prog * 100)}%`, at: Date.now() };
     if (isPdf) b.page = page;
     if (auto) b.auto = true;
+    if (liquid && flowRef.current && scroller && !paged) {
+      const top = scroller.getBoundingClientRect().top + 90;
+      const k = flowKids(flowRef.current).findIndex((p) => p.matches('p,h1,h2,h3,h4,h5,h6,li,blockquote,ul,ol') && p.getBoundingClientRect().bottom > top);
+      if (k >= 0) b.block = k;
+    }
     return b;
   };
   const putMark = async (b: Bookmark) => {
@@ -1567,7 +1614,7 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
         else if (t.page && doc.pages) at = (t.page - 1) / pages;
       }
       // (a part not drawn yet, with no page to go by: its place in the list stands in for its place in the book)
-      return { title: t.title, at: at >= 0 ? Math.max(0, Math.min(1, at)) : i / toc.length };
+      return { title: t.title, level: t.level, at: at >= 0 ? Math.max(0, Math.min(1, at)) : i / toc.length };
     });
   // the slim bar shown while the controls are tucked away names the section under the finger too
   const secCache = useRef<{ at: number; list: { title: string; at: number }[] }>({ at: 0, list: [] });
@@ -1585,20 +1632,56 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
     const t = window.setTimeout(() => setSecTicks(sectionsOnBar().map((x) => x.at)), 900);
     return () => clearTimeout(t);
   }, [toc, flowReady, liquid, paged, chrome]); // eslint-disable-line react-hooks/exhaustive-deps
-  const barMarks = useMemo(() => {
-    const own = bookmarks.filter((b) => !b.auto);
-    const newest = own.reduce<Bookmark | null>((a, b) => (!a || (b.at ?? 0) > (a.at ?? 0) ? b : a), null);
-    const pages = Math.max(1, (doc.pages ?? 1) - 1);
-    return own.map((b) => {
-      const pg = (b as Bookmark & { page?: number }).page;
-      const at = isPdf && !liquid && pg ? (pg - 1) / pages : b.progress;
-      return { at: Math.max(0, Math.min(1, at)), last: b === newest };
+  const ownMarks = useMemo(() => bookmarks.filter((b) => !b.auto), [bookmarks]);
+  // the part of the book you are in (the title can show it instead of the book's name: tap the title to switch)
+  const [titleSec, setTitleSec] = useState(() => {
+    try {
+      return localStorage.getItem('reader:title') === 'section';
+    } catch {
+      return false;
+    }
+  });
+  const curSec = useMemo(() => {
+    if (toc.length < 2 || secTicks.length !== toc.length) return -1;
+    let k = -1;
+    secTicks.forEach((t, i) => {
+      if (t <= barValue + 0.002 && (k < 0 || t >= secTicks[k])) k = i;
     });
-  }, [bookmarks, isPdf, liquid, doc.pages]);
+    return k;
+  }, [secTicks, toc, barValue]);
+  const showSec = titleSec && curSec >= 0;
+  const barMarks = useMemo(() => {
+    const newest = ownMarks.reduce<Bookmark | null>((a, b) => (!a || (b.at ?? 0) > (a.at ?? 0) ? b : a), null);
+    const pages = Math.max(1, (doc.pages ?? 1) - 1);
+    return ownMarks.map((b) => {
+      const at = isPdf && !liquid && b.page ? (b.page - 1) / pages : b.progress;
+      return { at: Math.max(0, Math.min(1, at)), last: b === newest, label: b.label };
+    });
+  }, [ownMarks, isPdf, liquid, doc.pages]);
+  /**
+   * Goes to a bookmark exactly: in a flowing view to the very paragraph it was placed on (found by its number, checked against its
+   * words, or found by its words if the book was laid out again), in the original pages to its page.
+   */
+  const goMark = (b: Bookmark) => {
+    const root = flowRef.current;
+    if (root && (liquid || (!isPdf && content?.type === 'flow')) && flowReady) {
+      const kids = flowKids(root);
+      const words = b.label.replace(/^p\.\d+ · /, '').replace(/…$/, '').trim();
+      const same = (el?: HTMLElement) => !!el && !!words && (el.textContent ?? '').trim().startsWith(words.slice(0, 40));
+      let el: HTMLElement | undefined = b.block !== undefined ? kids[b.block] : undefined;
+      if (!same(el) && words.length > 8) el = kids.find((k) => same(k)) ?? (b.block !== undefined ? kids[b.block] : undefined);
+      if (el && jumpTo(el)) return;
+    }
+    goProgress(b.progress, b.page);
+  };
   const goSection = (t: TocEntry | undefined) => {
     if (!t) return;
-    if (t.page && isPdf && !liquid) goProgress(0, t.page);
-    else if (t.anchor && flowRef.current?.querySelector(`#${CSS.escape(t.anchor)}`)) showEl(flowRef.current?.querySelector(`#${CSS.escape(t.anchor)}`));
+    if (t.page && isPdf && !liquid) return goProgress(0, t.page);
+    const root = flowRef.current;
+    const el = (t.anchor && root?.querySelector(`#${CSS.escape(t.anchor)}`)) || (t.page ? root?.querySelector(`.pg[data-page="${t.page}"]`) : null);
+    if (el && jumpTo(el)) return;
+    // not in the Liquid view yet: it is still being made
+    if (growing) toast(`That part is still being prepared · ${Math.round(liq.progress * 100)}% done`);
     else if (t.page) goProgress(0, t.page);
   };
   const barOk = !error && !!content && (liquid || isPdf) && !['sheet', 'image', 'media', 'binary'].includes(content.type);
@@ -1760,10 +1843,27 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
           <button className="r-ibtn" onClick={close} aria-label={tr("Back to library")}>
             <Icon name="back" size={24} />
           </button>
-          <button className="title" onClick={() => isPdf && setSheet('type')} tabIndex={isPdf ? 0 : -1} aria-label={isPdf ? `${doc.name}, view and reading settings` : doc.name}>
-            <span className="t1">
-              {doc.name}
-              {isPdf ? ` · ${page}/${doc.pages ?? '?'}` : ''}
+          <button
+            className={`title${showSec ? ' sec' : ''}`}
+            onClick={() => {
+              if (toc.length > 1) {
+                tap('select');
+                setTitleSec((x) => {
+                  try {
+                    localStorage.setItem('reader:title', x ? 'book' : 'section');
+                  } catch {
+                    /* private mode */
+                  }
+                  return !x;
+                });
+              } else if (isPdf) setSheet('type');
+            }}
+            tabIndex={toc.length > 1 || isPdf ? 0 : -1}
+            aria-label={toc.length > 1 ? (showSec ? `In ${toc[curSec].title}. Tap to show the book's name` : `${doc.name}. Tap to show the part you are in`) : isPdf ? `${doc.name}, view and reading settings` : doc.name}
+          >
+            <span className="t1" key={showSec ? 's' + curSec : 'name'}>
+              {showSec ? toc[curSec].title : doc.name}
+              {isPdf && !showSec ? ` · ${page}/${doc.pages ?? '?'}` : ''}
             </span>
             {isPdf && <span className="t2">{prepLine(liq)}</span>}
           </button>
@@ -1836,7 +1936,7 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
           </div>
         )}
         <div className="bar-slot" ref={setBarSlot}>
-          {!listen && barOk && <Scrub ariaLabel="Position in the book" value={barValue} label={barLabel} onChange={barChange} sections={toc.length > 1 ? sectionsOnBar : undefined} onSection={(i) => goSection(toc[i])} ticks={secTicks} marks={barMarks} />}
+          {!listen && barOk && <Scrub ariaLabel="Position in the book" value={barValue} label={barLabel} onChange={barChange} sections={toc.length > 1 ? sectionsOnBar : undefined} onSection={(i) => goSection(toc[i])} ticks={secTicks} marks={barMarks} onMark={(i) => ownMarks[i] && goMark(ownMarks[i])} />}
         </div>
         <div className="r-dock-row compact">
           <button className="timechip" onClick={() => setClockMode((m) => (m === 'time' ? 'left' : 'time'))} aria-label={tr("Clock / time left")}>
@@ -1935,7 +2035,7 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
         }}
         onGoMark={(b) => {
           setSheet(null);
-          goProgress(b.progress, (b as Bookmark & { page?: number }).page);
+          goMark(b);
         }}
         onGoHighlight={(h) => {
           setSheet(null);

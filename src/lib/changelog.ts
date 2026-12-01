@@ -16,6 +16,31 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    v: '8.0.4',
+    date: '2026-12-01',
+    areas: [
+      {
+        dir: 'contents',
+        items: [
+          { file: 'hold', what: 'Hold the position bar still for a moment: the book stays put and its contents open above it, with the part you are in marked and your bookmarks in their places.' },
+          { file: 'jump', what: 'Chapters chosen from the contents land on their first line and stay there while the page settles.' },
+          { file: 'title', what: 'Tap the book’s name at the top to see the chapter you are in; tap again for the name.' },
+        ],
+      },
+      {
+        dir: 'bookmarks',
+        items: [{ file: 'tap', what: 'Tap a yellow bookmark on the bar to go to the very paragraph you marked.' }],
+      },
+      {
+        dir: 'liquid',
+        items: [
+          { file: 'paragraphs', what: 'A paragraph that runs over a page is one paragraph again, with no gap where the page turned.' },
+          { file: 'letters', what: 'Letters at the edges of the text are never cut, in any font, and words like “affirming” and “office” no longer show odd letters.' },
+        ],
+      },
+    ],
+  },
+  {
     v: '8.0.3',
     date: '2026-12-01',
     areas: [

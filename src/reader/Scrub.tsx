@@ -1,5 +1,6 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { tap } from '../lib/native';
+import { tr } from '../lib/i18n';
 
 /**
  * A bar to move through the whole book (or track) with a finger, like a music player's. While it is held, a label
@@ -8,10 +9,22 @@ import { tap } from '../lib/native';
 export interface ScrubSection {
   title: string;
   at: number; // 0…1 along the bar
+  /** 1 for a chapter, 2 and more for the parts inside it */
+  level?: number;
 }
+export interface ScrubMark {
+  at: number;
+  last?: boolean;
+  label?: string;
+}
+const HOLD_MS = 450; // held this long without travelling: the contents open
+const SLOP = 14; // px a finger may wander and still count as held still
+const MARK_HIT = 18; // px around a bookmark that a tap counts as on it
+
 /**
- * The position bar. With `sections` (the book's chapters and parts): while it is held their places are marked on it, the finger
- * snaps to a section's start and the label names the section; held still for a moment, it opens the list of sections to jump to.
+ * The position bar. Touch and slide: the book follows the finger (snapping to chapter starts and bookmarks). Tap: the book goes
+ * there (or, on a yellow bookmark, to that bookmark exactly). Hold still for a moment: the bar freezes, the book stays where it
+ * is, and the book's contents open above it, with the part you are in marked and your bookmarks among the chapters.
  */
 export function Scrub({
   value,
@@ -23,6 +36,7 @@ export function Scrub({
   onSection,
   ticks,
   marks,
+  onMark,
 }: {
   value: number;
   label: (v: number) => string;
@@ -34,22 +48,46 @@ export function Scrub({
   /** where the book's chapters start (0…1): shown along the bar all the time, as small breaks in it */
   ticks?: number[];
   /** the bookmarks (0…1), in yellow; the newest one is marked a little larger */
-  marks?: { at: number; last?: boolean }[];
+  marks?: ScrubMark[];
+  /** go to bookmark `i` (of `marks`) exactly */
+  onMark?: (i: number) => void;
 }) {
   const [secs, setSecs] = useState<ScrubSection[]>([]);
   const [list, setList] = useState(false);
   const holdT = useRef(0);
-  const down = useRef({ x: 0, moved: false });
-  const snapped = useRef(-1);
+  const down = useRef({ x: 0, moved: false, opened: false, on: false });
+  const snapped = useRef('');
+  const track = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const width = () => track.current?.getBoundingClientRect().width ?? 300;
+  /** the bookmark under the finger, if any */
+  const markAt = (x: number) => {
+    if (!marks?.length) return -1;
+    const w = width();
+    let best = -1;
+    let d = MARK_HIT + 1;
+    marks.forEach((m, i) => {
+      const dd = Math.abs(m.at - x) * w;
+      if (dd < d) (d = dd), (best = i);
+    });
+    return d <= MARK_HIT ? best : -1;
+  };
+  /** while sliding, the finger snaps to a bookmark or a chapter start that it passes close to */
   const snap = (x: number) => {
-    const w = track.current?.getBoundingClientRect().width ?? 300;
+    const w = width();
+    const mi = markAt(x);
+    if (mi >= 0 && Math.abs(marks![mi].at - x) * w < 12) {
+      if (snapped.current !== 'm' + mi) tap('select');
+      snapped.current = 'm' + mi;
+      return marks![mi].at;
+    }
     const near = secs.findIndex((s) => Math.abs(s.at - x) * w < 10);
     if (near >= 0) {
-      if (snapped.current !== near) tap('select');
-      snapped.current = near;
+      if (snapped.current !== 's' + near) tap('select');
+      snapped.current = 's' + near;
       return secs[near].at;
     }
-    snapped.current = -1;
+    snapped.current = '';
     return x;
   };
   const secAt = (x: number) => {
@@ -57,7 +95,6 @@ export function Scrub({
     secs.forEach((s, k) => s.at <= x + 0.0005 && (i = k));
     return i;
   };
-  const track = useRef<HTMLDivElement>(null);
   const [held, setHeld] = useState<number | null>(null);
   // after the finger lifts the bar stays where it was let go until the book has caught up, so it never snaps back and forth
   const [rest, setRest] = useState<number | null>(null);
@@ -73,6 +110,18 @@ export function Scrub({
     return Math.max(0, Math.min(1, (x - r.left) / r.width));
   };
   const last = useRef(0);
+  const end = () => window.dispatchEvent(new CustomEvent('frogity:scrub', { detail: false }));
+  // the contents open on the part you are in
+  useEffect(() => {
+    if (!list) return;
+    requestAnimationFrame(() => listRef.current?.querySelector<HTMLElement>('.here')?.scrollIntoView({ block: 'center' }));
+  }, [list]);
+  // chapters and bookmarks together, in the order they come in the book
+  const rows = list
+    ? [...secs.map((s, i) => ({ kind: 's' as const, i, at: s.at })), ...(marks ?? []).map((m, i) => ({ kind: 'm' as const, i, at: m.at }))].sort((a, b) => a.at - b.at || (a.kind === 's' ? -1 : 1))
+    : [];
+  const here = secAt(value);
+  const minLevel = secs.reduce((a, s) => Math.min(a, s.level ?? 1), 9);
   return (
     <div
       className={`scrub ${className}${held !== null ? ' held' : ''}`}
@@ -88,31 +137,35 @@ export function Scrub({
         if (d) onChange(Math.max(0, Math.min(1, value + d)), true);
       }}
       onPointerDown={(e) => {
+        if (list) return;
         (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
         clearTimeout(restT.current);
         setRest(null);
-        setList(false);
         const found = sections?.() ?? [];
         setSecs(found);
-        down.current = { x: e.clientX, moved: false };
+        down.current = { x: e.clientX, moved: false, opened: false, on: true };
         clearTimeout(holdT.current);
-        // held still: the list of sections opens
-        if (found.length > 1)
+        // held still: the bar freezes and the contents open (the book has not moved: nothing happens until the finger travels)
+        if (found.length > 0 || marks?.length)
           holdT.current = window.setTimeout(() => {
-            if (!down.current.moved) {
-              tap('medium');
-              setList(true);
-            }
-          }, 520);
-        const x = at(e.clientX);
+            if (down.current.moved) return;
+            down.current.opened = true;
+            tap('medium');
+            setHeld(null);
+            end();
+            setList(true);
+          }, HOLD_MS);
         window.dispatchEvent(new CustomEvent('frogity:scrub', { detail: true }));
-        setHeld(x);
+        setHeld(at(e.clientX));
         tap('select');
-        onChange(x, false);
       }}
       onPointerMove={(e) => {
-        if (held === null) return;
-        if (Math.abs(e.clientX - down.current.x) > 6) down.current.moved = true;
+        if (!down.current.on || down.current.opened) return;
+        if (!down.current.moved && Math.abs(e.clientX - down.current.x) <= SLOP) return;
+        if (!down.current.moved) {
+          down.current.moved = true;
+          clearTimeout(holdT.current);
+        }
         const x = snap(at(e.clientX));
         setHeld(x);
         // the content follows the finger, a few times a second (smooth on slow phones too)
@@ -124,17 +177,29 @@ export function Scrub({
       }}
       onPointerUp={(e) => {
         clearTimeout(holdT.current);
-        if (held === null) return;
+        const was = down.current.on;
+        down.current.on = false;
+        if (down.current.opened || !was) return;
+        setHeld(null);
+        end();
+        if (!down.current.moved) {
+          // a tap: on a bookmark it goes to the bookmark itself; anywhere else, to that place
+          const mi = markAt(at(e.clientX));
+          if (mi >= 0 && onMark) {
+            settle(marks![mi].at);
+            tap('medium');
+            return onMark(mi);
+          }
+        }
         const x = down.current.moved ? snap(at(e.clientX)) : at(e.clientX);
         settle(x);
-        setHeld(null);
-        window.dispatchEvent(new CustomEvent('frogity:scrub', { detail: false }));
         onChange(x, true);
       }}
       onPointerCancel={() => {
         clearTimeout(holdT.current);
+        down.current.on = false;
         setHeld(null);
-        window.dispatchEvent(new CustomEvent('frogity:scrub', { detail: false }));
+        end();
       }}
     >
       <div className="scrub-track" ref={track}>
@@ -146,31 +211,57 @@ export function Scrub({
           secs.map((s, i) => <i key={i} className="scrub-sec" style={{ left: `${s.at * 100}%` }} />)}
         {held !== null && !list && (
           <span className="scrub-tip mono" style={{ left: `clamp(76px, ${v * 100}%, calc(100% - 76px))` }}>
-            {secAt(v) >= 0 && <b className="scrub-sname">{secs[secAt(v)].title}</b>}
-            {label(v)}
+            {!down.current.moved && markAt(v) >= 0 ? (
+              <b className="scrub-sname">{marks![markAt(v)].label || tr('Bookmark')}</b>
+            ) : (
+              secAt(v) >= 0 && <b className="scrub-sname">{secs[secAt(v)].title}</b>
+            )}
+            {down.current.moved || !(secs.length || marks?.length) ? label(v) : tr('hold for contents')}
           </span>
         )}
       </div>
       {list && (
         <>
           <div className="scrub-scrim" onPointerDown={(e) => (e.stopPropagation(), setList(false))} />
-          <div className="scrub-list" role="listbox" aria-label="Sections" onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}>
-            {secs.map((s, i) => (
-              <button
-                key={i}
-                role="option"
-                aria-selected={secAt(value) === i}
-                className={secAt(value) === i ? 'on' : ''}
-                onClick={() => {
-                  tap('select');
-                  setList(false);
-                  onSection?.(i);
-                }}
-              >
-                <span>{s.title}</span>
-                <small className="mono">{Math.round(s.at * 100)}%</small>
-              </button>
-            ))}
+          <div className="scrub-list" ref={listRef} role="listbox" aria-label={tr('Contents')} onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}>
+            <div className="scrub-list-h">
+              <b>{tr('Contents')}</b>
+              <span className="mono">{Math.round(value * 100)}%</span>
+            </div>
+            {rows.map((r) =>
+              r.kind === 's' ? (
+                <button
+                  key={'s' + r.i}
+                  role="option"
+                  aria-selected={here === r.i}
+                  className={`${here === r.i ? 'here' : ''} lv${Math.min(3, (secs[r.i].level ?? 1) - minLevel + 1)}`}
+                  onClick={() => {
+                    tap('select');
+                    setList(false);
+                    onSection?.(r.i);
+                  }}
+                >
+                  <span>{secs[r.i].title}</span>
+                  {here === r.i ? <em className="mono">{tr('you are here')}</em> : <small className="mono">{Math.round(secs[r.i].at * 100)}%</small>}
+                </button>
+              ) : (
+                <button
+                  key={'m' + r.i}
+                  role="option"
+                  aria-selected={false}
+                  className="bm"
+                  onClick={() => {
+                    tap('select');
+                    setList(false);
+                    onMark?.(r.i);
+                  }}
+                >
+                  <i className="dot" />
+                  <span>{marks![r.i].label || tr('Bookmark')}</span>
+                  <small className="mono">{Math.round(marks![r.i].at * 100)}%</small>
+                </button>
+              ),
+            )}
           </div>
         </>
       )}

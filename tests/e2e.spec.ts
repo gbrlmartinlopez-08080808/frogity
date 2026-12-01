@@ -519,3 +519,88 @@ test('the first book in a language asks for its voice once; the choice holds for
   await noCrash(page);
   expect(errors).toEqual([]);
 });
+
+test('holding the bar opens the contents without moving the book; a tap on a yellow bookmark lands on it; the title shows the part you are in', async ({ page }) => {
+  test.setTimeout(90000);
+  const errors = watch(page);
+  await openFresh(page);
+  await page.evaluate(async (text) => (await import('/src/lib/library.ts')).importText(text, 'Long book'), longBook());
+  await page.reload();
+  await page.getByRole('button', { name: 'Add', exact: true }).waitFor();
+  await openByName(page, 'Long book');
+  await page.locator('.flow p').first().waitFor();
+  await page.waitForTimeout(1200);
+  const scrollTo = (f: number) => page.evaluate((f) => {
+    const sc = document.querySelector('.reader-scroll')!;
+    sc.scrollTop = f * (sc.scrollHeight - sc.clientHeight);
+    sc.dispatchEvent(new Event('scroll'));
+  }, f);
+  const topText = () => page.evaluate(() => {
+    const sc = document.querySelector('.reader-scroll')!;
+    const t = sc.getBoundingClientRect().top;
+    return [...document.querySelectorAll('.flow p, .flow h2')].find((e) => e.getBoundingClientRect().bottom > t + 4)?.textContent?.slice(0, 40) ?? '';
+  });
+  // a bookmark at about 30%
+  await scrollTo(0.3);
+  await page.waitForTimeout(1200);
+  await page.mouse.click(195, 420);
+  await page.waitForTimeout(500);
+  await page.locator('.r-top button[aria-label="Bookmark this spot"]').click();
+  await page.waitForTimeout(600);
+  const mark = await page.evaluate(async () => (await (await import('/src/lib/db.ts')).all('marks')).find((m) => !m.auto));
+  expect(mark.block).toBeGreaterThan(0);
+  // somewhere else
+  await scrollTo(0.8);
+  await page.waitForTimeout(1500);
+  const controls = async () => {
+    if (await page.locator('.r-top.hide').count()) await page.mouse.click(195, 420);
+    await page.waitForTimeout(500);
+  };
+  await controls();
+  // the title switches to the chapter you are in, and back
+  const title = page.locator('.r-top .title .t1');
+  await expect(title).toHaveText('Long book');
+  await page.locator('.r-top .title').click();
+  await expect(title).toHaveText(/^Chapter (3[0-9]|2[0-9])$/);
+  await page.locator('.r-top .title').click();
+  await expect(title).toHaveText('Long book');
+  // hold the bar still: the contents open, the book stays where it is
+  const before = await page.evaluate(() => document.querySelector('.reader-scroll')!.scrollTop);
+  const bar = await page.locator('.r-dock .scrub-track').boundingBox();
+  await page.mouse.move(bar!.x + bar!.width * 0.1, bar!.y + 2);
+  await page.mouse.down();
+  await page.mouse.move(bar!.x + bar!.width * 0.1 + 8, bar!.y + 3);
+  await page.waitForTimeout(800);
+  await page.mouse.up();
+  await expect(page.locator('.scrub-list')).toBeVisible();
+  expect(Math.abs((await page.evaluate(() => document.querySelector('.reader-scroll')!.scrollTop)) - before)).toBeLessThan(4);
+  await expect(page.locator('.scrub-list button.here')).toHaveCount(1);
+  await expect(page.locator('.scrub-list button.bm')).toHaveCount(1);
+  // a chapter from the list
+  await page.locator('.scrub-list button', { hasText: /^Chapter 12/ }).click();
+  await page.waitForTimeout(1500);
+  expect(await topText()).toMatch(/^(Chapter 12|Paragraph 1 of chapter 12)/);
+  // a tap on the yellow dot: exactly the bookmarked paragraph
+  await controls();
+  const dot = await page.locator('.r-dock .scrub-mark').boundingBox();
+  await page.mouse.click(dot!.x + dot!.width / 2 + 6, dot!.y + dot!.height / 2);
+  await page.waitForTimeout(1800);
+  expect(mark.label.startsWith(await topText())).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('a paragraph that runs over a page is one paragraph again, and ligatures written as odd letters are mended', async ({ page }) => {
+  await page.goto('/');
+  const out = await page.evaluate(async () => {
+    const t = await import('/src/reader/tidy.ts');
+    const root = document.createElement('div');
+    const L = String.fromCharCode(0x27d);
+    root.innerHTML = `<p>always has something tear-her-down to</p><span class="pg" data-page="25"></span><p class="cont">say. She is a${L}rming it; the o${L}ce, the di${L}culty, an e${L}cient plan.</p><p>An end.</p><span class="pg" data-page="26"></span><p class="cont">But a new thought.</p>`;
+    t.joinContinuations(root);
+    t.fixLigatures(root);
+    return { n: root.querySelectorAll('p').length, first: root.querySelector('p')!.textContent, marker: !!root.querySelector('p > .pg[data-page="25"]') };
+  });
+  expect(out.n).toBe(3);
+  expect(out.first).toBe('always has something tear-her-down to say. She is affirming it; the office, the difficulty, an efficient plan.');
+  expect(out.marker).toBe(true);
+});
