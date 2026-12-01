@@ -141,8 +141,10 @@ export function ListenBar({ root, scroller, startAt, onPlaying, docId, title = '
   useEffect(() => {
     const dl = langTag.slice(0, 2);
     if (!total || !hasNaturalVoices(dl) || voicePref(dl) || askedLangs.has(dl)) return;
-    askedLangs.add(dl);
-    const t = setTimeout(() => setPrefSheet(true), 450);
+    const t = setTimeout(() => {
+      askedLangs.add(dl);
+      setPrefSheet(true);
+    }, 450);
     return () => clearTimeout(t);
   }, [langTag, total]);
 

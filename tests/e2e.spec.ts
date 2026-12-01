@@ -75,6 +75,8 @@ test('every kind of file opens in the reader without an error', async ({ page })
   const errors = watch(page);
   await page.goto('/');
   await page.getByRole('button', { name: 'skip intro', exact: true }).click();
+  // the welcome guide is saved to the shelf before the page is reloaded
+  await expect.poll(() => page.evaluate(async () => (await (await import('/src/lib/db.ts')).all('docs')).length), { timeout: 15000 }).toBe(1);
   await page.evaluate(async () => (await import('/src/lib/db.ts')).put('kv', 'tour', 'done'));
   await page.reload();
   await page.getByRole('button', { name: 'Add', exact: true }).waitFor();
