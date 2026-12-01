@@ -413,8 +413,18 @@ test('reaching the end finishes nothing; only a pull past it, held, finishes the
   await pull(150);
   await page.waitForTimeout(1000);
   await expect(page.locator('.reader')).toBeVisible();
+  const state = () => page.evaluate(() => {
+    const sc = document.querySelector('.reader-scroll')!;
+    const box = sc.getBoundingClientRect();
+    const kids = [...document.querySelectorAll('.flow > *')];
+    const last = kids[kids.length - 1]?.getBoundingClientRect();
+    return { left: Math.round(sc.scrollHeight - sc.clientHeight - sc.scrollTop), client: sc.clientHeight, boxBottom: Math.round(box.bottom), lastBottom: last && Math.round(last.bottom), lastTag: kids[kids.length - 1]?.className, pulling: sc.className };
+  });
+  const before = await state();
   await pull(1500);
-  await expect(page.locator('.fl-row').first()).toBeVisible({ timeout: 5000 });
+  const shown = await page.locator('.fl-row').first().isVisible().catch(() => false) || (await page.locator('.fl-row').first().waitFor({ timeout: 5000 }).then(() => true, () => false));
+  if (!shown) console.log('END PULL DIAG', JSON.stringify({ before, after: await state(), finished: await page.evaluate(async (id) => (await import('/src/lib/store.ts')).getState().docs.find((d) => d.id === id)?.finished ?? 'gone', id) }));
+  expect(shown).toBe(true);
 });
 
 test('Liquid: a book without a contents page is given one at its start, each entry leading to its part', async ({ page }) => {
