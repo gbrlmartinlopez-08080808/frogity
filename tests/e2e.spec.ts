@@ -390,13 +390,21 @@ test('reaching the end finishes nothing; only a pull past it, held, finishes the
   await page.evaluate(() => ([...document.querySelectorAll('.shelf-row')].find((r) => r.textContent?.includes('Long book')) as HTMLElement | undefined)?.click());
   await page.locator('.flow p').first().waitFor();
   await page.waitForTimeout(1500);
-  await page.evaluate(() => {
-    const sc = document.querySelector('.reader-scroll')!;
-    sc.scrollTop = sc.scrollHeight;
-    sc.dispatchEvent(new Event('scroll'));
-  });
+  // scroll to the very end, as a reader does: the last pieces of a long book load on the way, so keep going until the end stays put
+  const toEnd = () =>
+    page.evaluate(async () => {
+      const sc = document.querySelector('.reader-scroll')!;
+      let h = -1;
+      for (let k = 0; k < 40 && (sc.scrollHeight !== h || sc.scrollHeight - sc.clientHeight - sc.scrollTop > 60); k++) {
+        h = sc.scrollHeight;
+        sc.scrollTop = sc.scrollHeight;
+        sc.dispatchEvent(new Event('scroll'));
+        await new Promise((r) => setTimeout(r, 400));
+      }
+    });
+  await toEnd();
   await page.waitForTimeout(2500);
-  expect(await page.evaluate(async (id) => !!(await import('/src/lib/store.ts')).getState().docs.find((d) => d.id === id)?.finished, id)).toBe(false);
+  expect(await page.evaluate(async (id) => (await import('/src/lib/store.ts')).getState().docs.some((d) => d.id === id && !d.finished), id)).toBe(true);
   const pull = (hold: number) =>
     page.evaluate(async (hold) => {
       const sc = document.querySelector('.reader-scroll')!;
@@ -420,6 +428,7 @@ test('reaching the end finishes nothing; only a pull past it, held, finishes the
     const last = kids[kids.length - 1]?.getBoundingClientRect();
     return { left: Math.round(sc.scrollHeight - sc.clientHeight - sc.scrollTop), client: sc.clientHeight, boxBottom: Math.round(box.bottom), lastBottom: last && Math.round(last.bottom), lastTag: kids[kids.length - 1]?.className, pulling: sc.className };
   });
+  await toEnd();
   const before = await state();
   await pull(1500);
   const shown = await page.locator('.fl-row').first().isVisible().catch(() => false) || (await page.locator('.fl-row').first().waitFor({ timeout: 5000 }).then(() => true, () => false));
