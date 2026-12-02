@@ -1,6 +1,6 @@
 {
  "v": 4,
- "built": "2026-12-01T22:52:29.517Z",
+ "built": "2026-12-02T21:45:33.292Z",
  "note": "Curated by Frogity; elections from Wikidata, refreshed through the day. Dates can move: check the organisers for the latest.",
  "events": [
   {
@@ -1970,6 +1970,21 @@
   },
   {
    "k": "election",
+   "t": "Bosnian general election",
+   "w": "Bosnia and Herzegovina",
+   "a": "2026-10-04",
+   "cc": [
+    "ba"
+   ],
+   "icon": {
+    "cc": "ba"
+   },
+   "level": "national",
+   "wiki": "2026 Bosnian general election",
+   "auto": true
+  },
+  {
+   "k": "election",
    "t": "Brazilian general election",
    "w": "Brazil",
    "a": "2026-10-04",
@@ -1982,21 +1997,6 @@
    },
    "level": "national",
    "wiki": "2026 Brazilian general election",
-   "auto": true
-  },
-  {
-   "k": "election",
-   "t": "Bosnian general election",
-   "w": "Bosnia and Herzegovina",
-   "a": "2026-10-04",
-   "cc": [
-    "ba"
-   ],
-   "icon": {
-    "cc": "ba"
-   },
-   "level": "national",
-   "wiki": "2026 Bosnian general election",
    "auto": true
   },
   {
@@ -2368,6 +2368,22 @@
   },
   {
    "k": "election",
+   "t": "Maltese general election",
+   "w": "Malta",
+   "a": "2027-01-01",
+   "when": "2027",
+   "cc": [
+    "mt"
+   ],
+   "icon": {
+    "cc": "mt"
+   },
+   "level": "national",
+   "wiki": "2027 Maltese general election",
+   "auto": true
+  },
+  {
+   "k": "election",
    "t": "Gambian parliamentary election",
    "w": "The Gambia",
    "a": "2027-01-01",
@@ -2460,22 +2476,6 @@
    },
    "level": "national",
    "wiki": "2027 Nicaraguan presidential election",
-   "auto": true
-  },
-  {
-   "k": "election",
-   "t": "Maltese general election",
-   "w": "Malta",
-   "a": "2027-01-01",
-   "when": "2027",
-   "cc": [
-    "mt"
-   ],
-   "icon": {
-    "cc": "mt"
-   },
-   "level": "national",
-   "wiki": "2027 Maltese general election",
    "auto": true
   },
   {
