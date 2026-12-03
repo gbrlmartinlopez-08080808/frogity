@@ -6,9 +6,71 @@ import { LANG_NAME, installPack, installedPacks, isDictLang, onDictChange, packI
 import { texToHtml } from '../lib/mathtext';
 import { onBack, openExternal, tap } from '../lib/native';
 import { Icon } from '../ui/Icon';
+import type { CharInfo } from './character';
 import { PixelLoader } from '../ui/kit';
 
-type Tab = 'define' | 'origin' | 'wiki';
+type Tab = 'define' | 'origin' | 'wiki' | 'book';
+
+/** a name in the book: what the book has said about it so far, and (if the reader wants) Froggy's few lines */
+export interface CharacterLookup {
+  info: CharInfo;
+  summary: () => Promise<string>;
+  aiOk: boolean;
+  onConsent: () => void;
+}
+
+function InThisBook({ c }: { c: CharacterLookup }) {
+  const [sum, setSum] = useState<string | null>(null);
+  const [state, setState] = useState<'idle' | 'busy' | 'err'>('idle');
+  const [err, setErr] = useState('');
+  const run = () => {
+    setState('busy');
+    c.summary().then(
+      (t) => (setSum(t), setState('idle')),
+      (e) => (setErr((e as Error).message), setState('err')),
+    );
+  };
+  useEffect(() => {
+    if (c.aiOk && c.info.count > 0 && navigator.onLine !== false) run();
+  }, [c.info.name]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!c.info.count) return <p className="lk-muted">{tr('Not mentioned yet, as far as you have read.')}</p>;
+  return (
+    <div className="lk-book">
+      <p className="lk-book-n mono">
+        {c.info.count === 1 ? tr('mentioned once so far') : `${tr('mentioned')} ${c.info.count} ${tr('times so far')}`}
+      </p>
+      {sum ? (
+        <p className="lk-book-sum">{sum}</p>
+      ) : state === 'busy' ? (
+        <div style={{ padding: '6px 0 10px' }}>
+          <PixelLoader size={4} label="reading the passages" />
+        </div>
+      ) : state === 'err' ? (
+        <p className="lk-muted">
+          {err}{' '}
+          <button style={{ color: '#6fa8ff', fontWeight: 600 }} onClick={run}>{tr('Try again')}</button>
+        </p>
+      ) : !c.aiOk ? (
+        <button className="lk-book-ask" onClick={() => (tap('select'), c.onConsent(), run())}>
+          <b>{tr('Who is this? Ask Froggy')}</b>
+          <small className="mono">{tr('free AI · only the sentences you have already read are sent')}</small>
+        </button>
+      ) : null}
+      {c.info.first && (
+        <div className="lk-book-q">
+          <small className="mono">{tr('first appears')}</small>
+          <q>{c.info.first}</q>
+        </div>
+      )}
+      {c.info.recent.map((r, i) => (
+        <div key={i} className="lk-book-q">
+          {i === 0 && <small className="mono">{tr('most recently')}</small>}
+          <q>{r}</q>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 /** The highlighter, in highlight yellow, with a small arrow into the phone: highlighting also keeps the words in Saved. */
 export function SaveMarkIcon({ size = 19, off = false }: { size?: number; off?: boolean }) {
@@ -25,14 +87,14 @@ export function SaveMarkIcon({ size = 19, off = false }: { size?: number; off?: 
   );
 }
 
-export function LookupCard({ word, lang = 'en', onClose, onHighlight }: { word: string | null; lang?: string; onClose: () => void; onHighlight?: () => void }) {
+export function LookupCard({ word, lang = 'en', onClose, onHighlight, character }: { word: string | null; lang?: string; onClose: () => void; onHighlight?: () => void; character?: CharacterLookup | null }) {
   const [saved, setSaved] = useState(false);
   const w = word ? normalizeWord(word) : '';
   const [tab, setTab] = useState<Tab>('define');
   const [def, setDef] = useState<Definition | null | undefined>();
   const [ety, setEty] = useState<Origin | null | undefined>();
   const [wk, setWk] = useState<WikiCard | null | undefined>();
-  const [failed, setFailed] = useState<Record<Tab, boolean>>({ define: false, origin: false, wiki: false });
+  const [failed, setFailed] = useState<Record<Tab, boolean>>({ define: false, origin: false, wiki: false, book: false });
   const [attempt, setAttempt] = useState(0);
   const [closing, setClosing] = useState(false);
   const [bad, setBad] = useState<Set<string>>(new Set());
@@ -50,7 +112,7 @@ export function LookupCard({ word, lang = 'en', onClose, onHighlight }: { word: 
     setSaved(false);
     const multi = /\s/.test(w);
     setTab(multi ? 'wiki' : 'define');
-    setFailed({ define: false, origin: false, wiki: false });
+    setFailed({ define: false, origin: false, wiki: false, book: false });
     const fail = (t: Tab) => () => setFailed((f) => ({ ...f, [t]: true }));
     define(w, lang).then(setDef, () => (setDef(null), fail('define')()));
     origin(w).then(setEty, () => (setEty(null), fail('origin')()));
@@ -61,6 +123,10 @@ export function LookupCard({ word, lang = 'en', onClose, onHighlight }: { word: 
   useEffect(() => {
     if (def === null && !failed.define && wk && tab === 'define') setTab('wiki');
   }, [def, wk]); // eslint-disable-line react-hooks/exhaustive-deps
+  // a name in this book: what the book says about it comes first
+  useEffect(() => {
+    if (character) setTab('book');
+  }, [character]);
 
   const close = () => {
     setClosing(true);
@@ -75,10 +141,11 @@ export function LookupCard({ word, lang = 'en', onClose, onHighlight }: { word: 
   }, [w]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!w) return null;
-  const gallery = wk && (tab === 'wiki' || sameSubject(w, wk)) ? uniqueFiles(wk.images).filter((i) => !bad.has(i.src)) : [];
+  const gallery = wk && tab !== 'book' && (tab === 'wiki' || sameSubject(w, wk)) ? uniqueFiles(wk.images).filter((i) => !bad.has(i.src)) : [];
   const rawTitle = wk?.title && tab === 'wiki' ? wk.title : def?.word ?? w;
-  const title = rawTitle.charAt(0).toUpperCase() + rawTitle.slice(1);
+  const title = tab === 'book' && character ? character.info.name : rawTitle.charAt(0).toUpperCase() + rawTitle.slice(1);
   const loading = (tab === 'define' && def === undefined) || (tab === 'origin' && ety === undefined) || (tab === 'wiki' && wk === undefined);
+  const inBook = tab === 'book' && character;
   const moreUrl = tab === 'wiki' && wk ? wk.url : tab === 'origin' ? `https://en.wiktionary.org/wiki/${encodeURIComponent(w)}#Etymology` : `https://en.wiktionary.org/wiki/${encodeURIComponent(w)}`;
 
   return createPortal(
@@ -93,9 +160,10 @@ export function LookupCard({ word, lang = 'en', onClose, onHighlight }: { word: 
           {tab === 'wiki' && wk?.description && <span className="lk-sub">{wk.description}</span>}
           {tab === 'define' && !def?.phonetic && def?.source && <span className="lk-sub">{tr("via ")}{def.source}</span>}
           {tab === 'origin' && <span className="lk-sub">{tr("word origin & roots")}</span>}
+          {tab === 'book' && <span className="lk-sub">{tr("in this book, as far as you have read")}</span>}
         </div>
         <div className="lk-tabs">
-          {(['define', 'origin', 'wiki'] as Tab[]).map((t) => (
+          {((character ? ['book', 'define', 'origin', 'wiki'] : ['define', 'origin', 'wiki']) as Tab[]).map((t) => (
             <button
               key={t}
               className={tab === t ? 'on' : ''}
@@ -104,7 +172,7 @@ export function LookupCard({ word, lang = 'en', onClose, onHighlight }: { word: 
                 setTab(t);
               }}
             >
-              {t === 'define' ? tr('Define') : t === 'origin' ? tr('Origin') : 'Wikipedia'}
+              {t === 'book' ? tr('This book') : t === 'define' ? tr('Define') : t === 'origin' ? tr('Origin') : 'Wikipedia'}
             </button>
           ))}
           {onHighlight && (
@@ -124,7 +192,9 @@ export function LookupCard({ word, lang = 'en', onClose, onHighlight }: { word: 
           )}
         </div>
         <div className="lk-body">
-          {failed[tab] ? (
+          {inBook ? (
+            <InThisBook c={character!} />
+          ) : failed[tab] ? (
             <p className="lk-muted">{tr("Couldn’t reach ")}{tab === 'wiki' ? 'Wikipedia' : tab === 'origin' ? 'Wiktionary' : 'the dictionary'}{tr(" right now.")}{' '}
               <button style={{ color: '#6fa8ff', fontWeight: 600 }} onClick={() => setAttempt((a) => a + 1)}>{tr("Try again")}</button>
             </p>
@@ -191,9 +261,11 @@ export function LookupCard({ word, lang = 'en', onClose, onHighlight }: { word: 
           )}
         </div>
         <div className="lk-foot">
-          <span className="lk-credit">{tab === 'define' || tab === 'origin' ? 'Wiktionary · CC BY-SA 4.0' : 'Wikipedia · CC BY-SA 4.0 · pictures: Wikimedia'}</span>
-          <button onClick={() => openExternal(moreUrl)}>{tr("More ")}<Icon name="right" size={14} />
-          </button>
+          <span className="lk-credit">{tab === 'book' ? tr('from the book itself · summary by Froggy') : tab === 'define' || tab === 'origin' ? 'Wiktionary · CC BY-SA 4.0' : 'Wikipedia · CC BY-SA 4.0 · pictures: Wikimedia'}</span>
+          {tab !== 'book' && (
+            <button onClick={() => openExternal(moreUrl)}>{tr("More ")}<Icon name="right" size={14} />
+            </button>
+          )}
         </div>
       </div>
       <ZoomViewer src={zoomImg ? zoomImg.full ?? zoomImg.src : null} onClose={() => setZoomImg(null)} />

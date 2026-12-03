@@ -10,6 +10,7 @@ import { UsHub } from './UsHub';
 import { SportsHub } from './SportsHub';
 import { HolidayCalendar } from './HolidayCal';
 import { EconomyCard } from './Economy';
+import { Markets } from './Markets';
 import type { Daily, Story } from '../lib/interesting';
 import { tap } from '../lib/native';
 import { Icon } from '../ui/Icon';
@@ -197,6 +198,7 @@ export function WorldInfo({ wiki, d, openStory, mode }: { wiki: (title: string) 
           )}
         </>
       )}
+      {section === 'markets' && <Markets home={hc.cc} />}
       {section === 'sports' && (
         <>
           <SportsHub home={hc.cc} d={d} wiki={wiki} openStory={openStory} />

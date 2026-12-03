@@ -1908,6 +1908,7 @@
 
 /* a Word document as pages (docx-preview): the paper sits on the reader's own background, not on grey */
 .docx-host {
+  position: relative;
   padding: calc(var(--safe-t) + 52px) 0 120px;
   min-height: 100%;
 }
@@ -2222,23 +2223,81 @@
   opacity: 0.7;
   white-space: nowrap;
 }
-/* bookmarks sit among the chapters, where they are in the book */
+/* bookmarks sit among the chapters, where they are in the book: the same type and size as the chapters, a yellow dot before them */
 .scrub-list button.bm {
   align-items: center;
-  font-size: 14px;
-  font-style: italic;
-  font-family: var(--serif);
+  font-size: 15px;
   padding-left: 30px;
+}
+.scrub-list button.bm span {
+  color: color-mix(in srgb, var(--r-ink) 82%, transparent);
 }
 .scrub-list button.bm .dot {
   position: absolute;
   left: 13px;
+  top: 50%;
   width: 9px;
   height: 9px;
+  margin-top: -4.5px;
   border-radius: 50%;
   background: #f5c400;
   box-shadow: 0 0 0 2px color-mix(in srgb, #f5c400 25%, transparent);
 }
 .scrub-list button:active {
   background: color-mix(in srgb, var(--r-ink) 13%, transparent);
+}
+
+/* ------------------------------------------------------------------ bookmarks, marked in the text itself */
+/* a thin ribbon in the margin beside the bookmarked paragraph's first line: seen when you look for it, never in the way of reading */
+.flow .bm-at {
+  position: relative;
+}
+.flow .bm-at::after {
+  content: '';
+  position: absolute;
+  left: -0.55em;
+  top: 0.32em;
+  width: 3px;
+  height: 1.05em;
+  border-radius: 2px;
+  background: #f5c400;
+  opacity: 0.7;
+  pointer-events: none;
+}
+.flow .bm-at.bm-last::after {
+  opacity: 1;
+  box-shadow: 0 0 0 2px color-mix(in srgb, #f5c400 22%, transparent);
+}
+/* on a page of the original: a small tab at the page's edge, at the height where you were */
+.pdf-page .pg-mark {
+  position: absolute;
+  left: 0;
+  width: 5px;
+  height: 26px;
+  margin-top: -2px;
+  border-radius: 0 3px 3px 0;
+  background: #f5c400;
+  opacity: 0.75;
+  z-index: 4;
+  pointer-events: none;
+}
+.pdf-page .pg-mark.last {
+  opacity: 1;
+  width: 6px;
+}
+
+.docx-host .docx-mark {
+  position: absolute;
+  left: 0;
+  width: 5px;
+  height: 26px;
+  border-radius: 0 3px 3px 0;
+  background: #f5c400;
+  opacity: 0.75;
+  z-index: 4;
+  pointer-events: none;
+}
+.docx-host .docx-mark.last {
+  opacity: 1;
+  width: 6px;
 }

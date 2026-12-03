@@ -27,7 +27,12 @@ export function TypeSheet({ open, onClose, isPdf, mode, onMode, prep, pages, onR
         <div className="section-label" style={{ marginTop: 2 }}>{tr("theme")}</div>
         <div className="themes">
           {THEMES.map((t) => (
-            <button key={t.id} className={s.readerTheme === t.id ? 'on' : ''} style={{ background: t.bg, color: t.ink }} onClick={() => updateSettings({ readerTheme: t.id })} aria-label={t.name}>
+            <button key={t.id} className={s.readerTheme === t.id ? 'on' : ''} style={{ background: t.bg, color: t.ink }} onClick={() => {
+              // remembered for the app's current look: the page goes back to it whenever the app is light (or dark) again
+              const mode = document.documentElement.dataset.appTheme === 'dark' ? 'dark' : 'light';
+              const other = mode === 'dark' ? 'light' : 'dark';
+              updateSettings({ readerTheme: t.id, readerFor: { [other]: s.readerFor?.[other] ?? (other === 'dark' ? 'night' : 'paper'), [mode]: t.id } as { light: ReaderTheme; dark: ReaderTheme } });
+            }} aria-label={t.name}>
               {tr("Aa")}
               <small>{tr(t.name)}</small>
             </button>

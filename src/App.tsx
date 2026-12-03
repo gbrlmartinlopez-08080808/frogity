@@ -118,6 +118,11 @@ export default function App() {
     const apply = () => {
       const dark = appTheme === 'dark' || (appTheme === 'system' && mq.matches);
       document.documentElement.dataset.appTheme = dark ? 'dark' : 'light';
+      // the reading page follows: a dark app reads on a dark page, a light one on a light page (each remembers the one you chose)
+      const s = getState().settings;
+      const isDark = (t: string) => t === 'dusk' || t === 'night';
+      const want = s.readerFor?.[dark ? 'dark' : 'light'] ?? (isDark(s.readerTheme) === dark ? s.readerTheme : dark ? 'night' : 'paper');
+      if (want !== s.readerTheme) void updateSettings({ readerTheme: want });
       if (!openId) setStatusBar(dark, dark ? '#0d0d0d' : '#efeeec');
     };
     apply();
@@ -265,7 +270,17 @@ export default function App() {
   // today's goal reached → say so; at the end of a day that reached it, the light is awarded
   useEffect(() => {
     if (!ready) return;
-    const onGoal = () => toast('Goal reached — today’s light is blinking', 'award');
+    // said once a day, whatever happens after (another book, a changed goal, reading in two places at once)
+    const onGoal = () => {
+      const today = dayKey();
+      try {
+        if (localStorage.getItem('goal:told') === today) return;
+        localStorage.setItem('goal:told', today);
+      } catch {
+        /* private mode: say it */
+      }
+      toast('Goal reached — today’s light is blinking', 'award');
+    };
     const checkAward = async () => {
       const s = getState();
       const y = dayKey(new Date(Date.now() - 864e5));

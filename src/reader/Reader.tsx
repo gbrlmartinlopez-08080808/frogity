@@ -1,7 +1,7 @@
 import { tr, loc } from '../lib/i18n';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as db from '../lib/db';
-import { addReading, patchDoc, removeDoc, useStore, updateSettings } from '../lib/store';
+import { addReading, getState, patchDoc, removeDoc, useStore, updateSettings } from '../lib/store';
 import { loadContent, getFile, importFile, docById, type Content } from '../lib/library';
 import type { Bookmark, DocMeta, Highlight, TocEntry } from '../lib/types';
 import { pdfOutline, type PDFDocumentProxy } from '../lib/formats/pdf';
@@ -19,7 +19,8 @@ import { Icon, TypeGlyph } from '../ui/Icon';
 import { PixelBar, PixelLoader, Segmented, Sheet, toast } from '../ui/kit';
 import { PdfView, type PdfViewHandle } from './PdfView';
 import { DocxView } from './DocxView';
-import { HighlightMenu, LookupCard, SelectionMenu, ZoomViewer } from './Lookup';
+import { HighlightMenu, LookupCard, SelectionMenu, ZoomViewer, type CharacterLookup } from './Lookup';
+import { charInfo, charSummary, isName } from './character';
 import { ListenBar } from './ListenBar';
 import { bookLang as readingLang, warmVoiceFor } from '../lib/voices';
 import { ContentsSheet, MoreSheet, THEMES, TypeSheet, type MoreAction } from './sheets';
@@ -110,7 +111,33 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
   const [imgLayer, setImgLayer] = useState<{ words: { t: string; x0: number; y0: number; x1: number; y1: number }[]; w: number; h: number } | null>(null);
   const [find, setFind] = useState<string | null>(null);
   const [findHits, setFindHits] = useState<{ n: number; cur: number; pages?: number[] }>({ n: 0, cur: 0 });
-  const [lookup, setLookup] = useState<string | null>(null);
+  const [lookup, setLookupWord] = useState<string | null>(null);
+  // a name in the book (a character, a place): the lookup opens on what the book has said about it so far
+  const [lookupChar, setLookupChar] = useState<CharacterLookup | null>(null);
+  const lookupSeq = useRef(0);
+  const setLookup = (w: string | null) => {
+    setLookupWord(w);
+    setLookupChar(null);
+    const my = ++lookupSeq.current;
+    const word = (w ?? '').trim();
+    if (!word || /\s/.test(word)) return;
+    void getDocTextRef.current().then(
+      (text) => {
+        if (my !== lookupSeq.current || !isName(text, word)) return;
+        // only what the reader has reached (and the screen they are on): nothing ahead is shown or sent
+        const reached = isPdf && !liquid ? page / Math.max(1, doc.pages ?? 1) : progRef.current;
+        const info = charInfo(text, word, Math.round(text.length * Math.min(1, reached)) + 600);
+        setLookupChar({
+          info,
+          aiOk: !!getState().settings.aiOk,
+          onConsent: () => void updateSettings({ aiOk: true }),
+          summary: () => charSummary(info, doc.name, id, flowRef.current?.dataset.lang),
+        });
+      },
+      () => {},
+    );
+  };
+  const getDocTextRef = useRef<() => Promise<string>>(async () => '');
   const [selRect, setSelRect] = useState<DOMRect | null>(null);
   const [zoom, setZoom] = useState<{ src: string; mask: boolean; ratio: number } | null>(null);
   const [toc, setToc] = useState<TocEntry[]>([]);
@@ -1286,6 +1313,13 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
     }
     const b: Bookmark = { id: auto ? 'auto' : db.uid(), docId: id, progress: isPdf && !liquid ? page / (doc.pages || 1) : prog, label: label || `${Math.round(prog * 100)}%`, at: Date.now() };
     if (isPdf) b.page = page;
+    if (isPdf && !liquid && scroller) {
+      const el = scroller.querySelector<HTMLElement>(`.pdf-page[data-i="${page - 1}"]`);
+      if (el) {
+        const r = el.getBoundingClientRect();
+        b.y = Math.max(0, Math.min(0.94, (scroller.getBoundingClientRect().top + 70 - r.top) / Math.max(1, r.height)));
+      }
+    }
     if (auto) b.auto = true;
     if (liquid && flowRef.current && scroller && !paged) {
       const top = scroller.getBoundingClientRect().top + 90;
@@ -1308,8 +1342,13 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
       toast('Bookmark removed');
       return;
     }
-    await putMark(makeMark(false));
-    toast('Bookmarked');
+    const b = makeMark(false);
+    // one bookmark per book (Settings): the new one takes the old one's place
+    const old = settings.oneBookmark ? bookmarks.filter((x) => !x.auto) : [];
+    for (const o of old) await db.del('marks', `${id}:b:${o.id}`);
+    if (old.length) setBookmarks((l) => l.filter((x) => x.auto));
+    await putMark(b);
+    toast(old.length ? 'Bookmark moved here' : 'Bookmarked');
   };
   autoMark.current = () => {
     if (flowReady || (isPdf && !liquid)) putMark(makeMark(true)).catch(() => {});
@@ -1465,6 +1504,7 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
     return text;
   };
 
+  getDocTextRef.current = getDocText;
   usePager(scroller, paged);
 
   // ---- switching between scrolling and turning pages keeps the reader on the same words, and fades instead of jumping
@@ -1633,6 +1673,10 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
     return () => clearTimeout(t);
   }, [toc, flowReady, liquid, paged, chrome]); // eslint-disable-line react-hooks/exhaustive-deps
   const ownMarks = useMemo(() => bookmarks.filter((b) => !b.auto), [bookmarks]);
+  const pageMarks = useMemo(() => {
+    const newest = ownMarks.reduce<Bookmark | null>((a, b) => (!a || (b.at ?? 0) > (a.at ?? 0) ? b : a), null);
+    return ownMarks.filter((b) => b.page).map((b) => ({ page: b.page!, y: b.y ?? 0, last: b === newest }));
+  }, [ownMarks]);
   // the part of the book you are in (the title can show it instead of the book's name: tap the title to switch)
   const [titleSec, setTitleSec] = useState(() => {
     try {
@@ -1650,30 +1694,64 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
     return k;
   }, [secTicks, toc, barValue]);
   const showSec = titleSec && curSec >= 0;
-  const barMarks = useMemo(() => {
-    const newest = ownMarks.reduce<Bookmark | null>((a, b) => (!a || (b.at ?? 0) > (a.at ?? 0) ? b : a), null);
-    const pages = Math.max(1, (doc.pages ?? 1) - 1);
-    return ownMarks.map((b) => {
-      const at = isPdf && !liquid && b.page ? (b.page - 1) / pages : b.progress;
-      return { at: Math.max(0, Math.min(1, at)), last: b === newest, label: b.label };
-    });
-  }, [ownMarks, isPdf, liquid, doc.pages]);
   /**
    * Goes to a bookmark exactly: in a flowing view to the very paragraph it was placed on (found by its number, checked against its
    * words, or found by its words if the book was laid out again), in the original pages to its page.
    */
-  const goMark = (b: Bookmark) => {
+  const flowing = liquid || (!isPdf && content?.type === 'flow');
+  /** the paragraph a bookmark was placed on (by its number, checked against its words; or by its words) */
+  const markEl = (b: Bookmark, kids?: HTMLElement[]) => {
     const root = flowRef.current;
-    if (root && (liquid || (!isPdf && content?.type === 'flow')) && flowReady) {
-      const kids = flowKids(root);
-      const words = b.label.replace(/^p\.\d+ · /, '').replace(/…$/, '').trim();
-      const same = (el?: HTMLElement) => !!el && !!words && (el.textContent ?? '').trim().startsWith(words.slice(0, 40));
-      let el: HTMLElement | undefined = b.block !== undefined ? kids[b.block] : undefined;
-      if (!same(el) && words.length > 8) el = kids.find((k) => same(k)) ?? (b.block !== undefined ? kids[b.block] : undefined);
-      if (el && jumpTo(el)) return;
+    if (!root || !flowing || !flowReady) return undefined;
+    kids ??= flowKids(root);
+    const words = b.label.replace(/^p\.\d+ · /, '').replace(/…$/, '').trim();
+    const same = (el?: HTMLElement) => !!el && !!words && (el.textContent ?? '').trim().startsWith(words.slice(0, 40));
+    let el: HTMLElement | undefined = b.block !== undefined ? kids[b.block] : undefined;
+    if (!same(el) && words.length > 8) el = kids.find((k) => same(k)) ?? (b.block !== undefined ? kids[b.block] : undefined);
+    return el;
+  };
+  const goMark = (b: Bookmark) => {
+    const el = markEl(b);
+    if (el && jumpTo(el)) return;
+    if (isPdf && !liquid && b.page) {
+      pdfRef.current?.goTo(b.page);
+      // and down the page to where the reader was
+      if (b.y && scroller)
+        requestAnimationFrame(() => {
+          const pg = scroller.querySelector<HTMLElement>(`.pdf-page[data-i="${b.page! - 1}"]`);
+          if (pg) scroller.scrollTop += pg.getBoundingClientRect().top - scroller.getBoundingClientRect().top + b.y! * pg.getBoundingClientRect().height - 70;
+        });
+      return;
     }
     goProgress(b.progress, b.page);
   };
+  // the bookmarks along the bar and among the chapters: where their paragraphs are now (measured like the chapters, so the two
+  // always agree), or where they were placed when a paragraph cannot be measured
+  const barMarks = useMemo(() => {
+    const newest = ownMarks.reduce<Bookmark | null>((a, b) => (!a || (b.at ?? 0) > (a.at ?? 0) ? b : a), null);
+    const pages = Math.max(1, (doc.pages ?? 1) - 1);
+    const kids = flowing && flowReady && flowRef.current ? flowKids(flowRef.current) : undefined;
+    return ownMarks.map((b) => {
+      let at = isPdf && !liquid && b.page ? (b.page - 1) / pages : b.progress;
+      const el = kids && scroller && !paged ? markEl(b, kids) : undefined;
+      if (el && el.getClientRects().length) at = topInScroller(scroller!, el) / Math.max(1, scroller!.scrollHeight - scroller!.clientHeight);
+      return { at: Math.max(0, Math.min(1, at)), last: b === newest, label: b.label.replace(/^p\.\d+ · /, '') };
+    });
+  }, [ownMarks, isPdf, liquid, doc.pages, flowReady, secTicks, paged]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the bookmarks are marked in the text itself: a thin ribbon in the margin beside the paragraph (the newest a little stronger)
+  useEffect(() => {
+    const root = flowRef.current;
+    if (!root || !flowing || !flowReady) return;
+    root.querySelectorAll('.bm-at').forEach((e) => e.classList.remove('bm-at', 'bm-last'));
+    const kids = flowKids(root);
+    const newest = ownMarks.reduce<Bookmark | null>((a, b) => (!a || (b.at ?? 0) > (a.at ?? 0) ? b : a), null);
+    for (const b of ownMarks) {
+      const el = markEl(b, kids);
+      if (!el) continue;
+      el.classList.add('bm-at');
+      if (b === newest) el.classList.add('bm-last');
+    }
+  }, [ownMarks, flowReady, flowing, content]); // eslint-disable-line react-hooks/exhaustive-deps
   const goSection = (t: TocEntry | undefined) => {
     if (!t) return;
     if (t.page && isPdf && !liquid) return goProgress(0, t.page);
@@ -1765,10 +1843,10 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
             <PixelLoader grid={4} size={7} label="opening" />
           </div>
         ) : showPdfPages ? (
-          <PdfView ref={pdfRef} pdf={pdf} scroller={scroller} initialPage={page} thumbs={thumbs} onPage={onPdfPage} onProgress={setProg} onTap={onContentTap} />
+          <PdfView ref={pdfRef} pdf={pdf} scroller={scroller} initialPage={page} thumbs={thumbs} onPage={onPdfPage} onProgress={setProg} onTap={onContentTap} marks={pageMarks} />
         ) : isDocx && !liquid ? (
           docxBlob ? (
-            <DocxView blob={docxBlob} scroller={scroller} initial={doc.position?.mode === 'page' ? doc.position.value : 0} onProgress={setProg} onTap={onContentTap as unknown as () => void} onFail={() => setDocxFail(true)} />
+            <DocxView blob={docxBlob} scroller={scroller} initial={doc.position?.mode === 'page' ? doc.position.value : 0} onProgress={setProg} onTap={onContentTap as unknown as () => void} onFail={() => setDocxFail(true)} marks={barMarks} />
           ) : (
             <div style={{ display: 'grid', placeItems: 'center', height: '100%' }}>
               <PixelLoader grid={4} size={7} label="opening" />
@@ -2014,7 +2092,7 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
           clearSel();
         }}
       />
-      <LookupCard word={lookup} lang={flowRef.current?.dataset.lang ?? 'en'} onClose={() => setLookup(null)} onHighlight={liquid && lookupAnchor.current ? () => void addHighlight(lookupAnchor.current) : undefined} />
+      <LookupCard word={lookup} lang={flowRef.current?.dataset.lang ?? 'en'} onClose={() => setLookup(null)} onHighlight={liquid && lookupAnchor.current ? () => void addHighlight(lookupAnchor.current) : undefined} character={lookupChar} />
       <ZoomViewer src={zoom?.src ?? null} mask={zoom?.mask} ratio={zoom?.ratio} onClose={() => setZoom(null)} />
 
       <TypeSheet open={sheet === 'type'} onClose={() => setSheet(null)} isPdf={isPdf} mode={mode} onMode={switchMode} prep={liq} pages={doc.pages} onRetry={() => prepareNow(doc)} />

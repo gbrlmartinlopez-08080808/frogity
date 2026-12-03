@@ -1,0 +1,366 @@
+[
+ {
+  "sym": "^GSPC",
+  "name": "S&P 500",
+  "kind": "index",
+  "cc": "us"
+ },
+ {
+  "sym": "^DJI",
+  "name": "Dow Jones",
+  "kind": "index",
+  "cc": "us"
+ },
+ {
+  "sym": "^IXIC",
+  "name": "Nasdaq",
+  "kind": "index",
+  "cc": "us"
+ },
+ {
+  "sym": "^STOXX50E",
+  "name": "Euro Stoxx 50",
+  "kind": "index",
+  "cc": "eu"
+ },
+ {
+  "sym": "^FTSE",
+  "name": "FTSE 100",
+  "kind": "index",
+  "cc": "gb"
+ },
+ {
+  "sym": "^GDAXI",
+  "name": "DAX",
+  "kind": "index",
+  "cc": "de"
+ },
+ {
+  "sym": "^FCHI",
+  "name": "CAC 40",
+  "kind": "index",
+  "cc": "fr"
+ },
+ {
+  "sym": "^IBEX",
+  "name": "IBEX 35",
+  "kind": "index",
+  "cc": "es"
+ },
+ {
+  "sym": "FTSEMIB.MI",
+  "name": "FTSE MIB",
+  "kind": "index",
+  "cc": "it"
+ },
+ {
+  "sym": "^AEX",
+  "name": "AEX",
+  "kind": "index",
+  "cc": "nl"
+ },
+ {
+  "sym": "^SSMI",
+  "name": "SMI",
+  "kind": "index",
+  "cc": "ch"
+ },
+ {
+  "sym": "^N225",
+  "name": "Nikkei 225",
+  "kind": "index",
+  "cc": "jp"
+ },
+ {
+  "sym": "^HSI",
+  "name": "Hang Seng",
+  "kind": "index",
+  "cc": "hk"
+ },
+ {
+  "sym": "000001.SS",
+  "name": "Shanghai Composite",
+  "kind": "index",
+  "cc": "cn"
+ },
+ {
+  "sym": "^BSESN",
+  "name": "Sensex",
+  "kind": "index",
+  "cc": "in"
+ },
+ {
+  "sym": "^KS11",
+  "name": "KOSPI",
+  "kind": "index",
+  "cc": "kr"
+ },
+ {
+  "sym": "^AXJO",
+  "name": "ASX 200",
+  "kind": "index",
+  "cc": "au"
+ },
+ {
+  "sym": "^GSPTSE",
+  "name": "S&P/TSX",
+  "kind": "index",
+  "cc": "ca"
+ },
+ {
+  "sym": "^BVSP",
+  "name": "Bovespa",
+  "kind": "index",
+  "cc": "br"
+ },
+ {
+  "sym": "^MXX",
+  "name": "IPC Mexico",
+  "kind": "index",
+  "cc": "mx"
+ },
+ {
+  "sym": "NVDA",
+  "name": "Nvidia",
+  "kind": "company",
+  "cc": "us",
+  "note": "chips"
+ },
+ {
+  "sym": "AAPL",
+  "name": "Apple",
+  "kind": "company",
+  "cc": "us",
+  "note": "phones, computers"
+ },
+ {
+  "sym": "MSFT",
+  "name": "Microsoft",
+  "kind": "company",
+  "cc": "us",
+  "note": "software, cloud"
+ },
+ {
+  "sym": "GOOGL",
+  "name": "Alphabet (Google)",
+  "kind": "company",
+  "cc": "us",
+  "note": "search, ads, cloud"
+ },
+ {
+  "sym": "AMZN",
+  "name": "Amazon",
+  "kind": "company",
+  "cc": "us",
+  "note": "shops, cloud"
+ },
+ {
+  "sym": "META",
+  "name": "Meta",
+  "kind": "company",
+  "cc": "us",
+  "note": "social networks"
+ },
+ {
+  "sym": "TSLA",
+  "name": "Tesla",
+  "kind": "company",
+  "cc": "us",
+  "note": "electric cars"
+ },
+ {
+  "sym": "BRK-B",
+  "name": "Berkshire Hathaway",
+  "kind": "company",
+  "cc": "us",
+  "note": "holding company"
+ },
+ {
+  "sym": "JPM",
+  "name": "JPMorgan Chase",
+  "kind": "company",
+  "cc": "us",
+  "note": "bank"
+ },
+ {
+  "sym": "LLY",
+  "name": "Eli Lilly",
+  "kind": "company",
+  "cc": "us",
+  "note": "medicines"
+ },
+ {
+  "sym": "TSM",
+  "name": "TSMC",
+  "kind": "company",
+  "cc": "tw",
+  "note": "chips"
+ },
+ {
+  "sym": "005930.KS",
+  "name": "Samsung Electronics",
+  "kind": "company",
+  "cc": "kr",
+  "note": "phones, chips"
+ },
+ {
+  "sym": "7203.T",
+  "name": "Toyota",
+  "kind": "company",
+  "cc": "jp",
+  "note": "cars"
+ },
+ {
+  "sym": "0700.HK",
+  "name": "Tencent",
+  "kind": "company",
+  "cc": "cn",
+  "note": "games, messaging"
+ },
+ {
+  "sym": "BABA",
+  "name": "Alibaba",
+  "kind": "company",
+  "cc": "cn",
+  "note": "shops, cloud"
+ },
+ {
+  "sym": "RELIANCE.NS",
+  "name": "Reliance Industries",
+  "kind": "company",
+  "cc": "in",
+  "note": "energy, telecoms"
+ },
+ {
+  "sym": "2222.SR",
+  "name": "Saudi Aramco",
+  "kind": "company",
+  "cc": "sa",
+  "note": "oil"
+ },
+ {
+  "sym": "ASML.AS",
+  "name": "ASML",
+  "kind": "company",
+  "cc": "nl",
+  "note": "chip-making machines"
+ },
+ {
+  "sym": "MC.PA",
+  "name": "LVMH",
+  "kind": "company",
+  "cc": "fr",
+  "note": "luxury goods"
+ },
+ {
+  "sym": "SAP.DE",
+  "name": "SAP",
+  "kind": "company",
+  "cc": "de",
+  "note": "business software"
+ },
+ {
+  "sym": "NOVO-B.CO",
+  "name": "Novo Nordisk",
+  "kind": "company",
+  "cc": "dk",
+  "note": "medicines"
+ },
+ {
+  "sym": "NESN.SW",
+  "name": "Nestlé",
+  "kind": "company",
+  "cc": "ch",
+  "note": "food"
+ },
+ {
+  "sym": "AZN.L",
+  "name": "AstraZeneca",
+  "kind": "company",
+  "cc": "gb",
+  "note": "medicines"
+ },
+ {
+  "sym": "SHEL.L",
+  "name": "Shell",
+  "kind": "company",
+  "cc": "gb",
+  "note": "energy"
+ },
+ {
+  "sym": "ITX.MC",
+  "name": "Inditex (Zara)",
+  "kind": "company",
+  "cc": "es",
+  "note": "clothes"
+ },
+ {
+  "sym": "SAN.MC",
+  "name": "Banco Santander",
+  "kind": "company",
+  "cc": "es",
+  "note": "bank"
+ },
+ {
+  "sym": "IBE.MC",
+  "name": "Iberdrola",
+  "kind": "company",
+  "cc": "es",
+  "note": "electricity"
+ },
+ {
+  "sym": "RACE.MI",
+  "name": "Ferrari",
+  "kind": "company",
+  "cc": "it",
+  "note": "cars"
+ },
+ {
+  "sym": "ENEL.MI",
+  "name": "Enel",
+  "kind": "company",
+  "cc": "it",
+  "note": "electricity"
+ },
+ {
+  "sym": "RY.TO",
+  "name": "Royal Bank of Canada",
+  "kind": "company",
+  "cc": "ca",
+  "note": "bank"
+ },
+ {
+  "sym": "BHP.AX",
+  "name": "BHP",
+  "kind": "company",
+  "cc": "au",
+  "note": "mining"
+ },
+ {
+  "sym": "PETR4.SA",
+  "name": "Petrobras",
+  "kind": "company",
+  "cc": "br",
+  "note": "oil"
+ },
+ {
+  "sym": "GC=F",
+  "name": "Gold",
+  "kind": "commodity",
+  "cc": "world",
+  "note": "per ounce"
+ },
+ {
+  "sym": "BZ=F",
+  "name": "Brent oil",
+  "kind": "commodity",
+  "cc": "world",
+  "note": "per barrel"
+ },
+ {
+  "sym": "BTC-USD",
+  "name": "Bitcoin",
+  "kind": "commodity",
+  "cc": "world"
+ }
+]

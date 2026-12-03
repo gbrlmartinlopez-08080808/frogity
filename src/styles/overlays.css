@@ -71,8 +71,15 @@
   gap: 4px;
   padding: 12px 14px 6px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.lk-tabs::-webkit-scrollbar {
+  display: none;
 }
 .lk-tabs button {
+  flex: none;
+  white-space: nowrap;
   height: 32px;
   padding: 0 12px;
   border-radius: 9px;
@@ -1912,4 +1919,53 @@
 }
 .lk-tabs .lk-save {
   background: rgba(255, 210, 63, 0.12);
+}
+
+/* the lookup's "In this book" tab: a name, as the book has shown it so far */
+.lk-book {
+  display: grid;
+  gap: 12px;
+}
+.lk-book-n {
+  margin: 0;
+  font-size: 11px;
+  color: #8f8e89;
+}
+.lk-book-sum {
+  margin: 0;
+  font-size: 15.5px;
+  line-height: 1.55;
+}
+.lk-book-ask {
+  display: grid;
+  gap: 3px;
+  text-align: left;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(127, 127, 127, 0.14);
+}
+.lk-book-ask b {
+  font-size: 15px;
+}
+.lk-book-ask small {
+  font-size: 10.5px;
+  color: #8f8e89;
+}
+.lk-book-q {
+  display: grid;
+  gap: 4px;
+}
+.lk-book-q small {
+  font-size: 10.5px;
+  color: #8f8e89;
+  text-transform: lowercase;
+}
+.lk-book-q q {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 14.5px;
+  line-height: 1.5;
+  quotes: '“' '”';
+  padding-left: 10px;
+  border-left: 2px solid rgba(127, 127, 127, 0.35);
 }

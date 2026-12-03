@@ -15,6 +15,8 @@ interface Props {
   onPage: (page: number) => void;
   onProgress: (progress: number) => void;
   onTap: (e: React.MouseEvent) => void;
+  /** bookmarks: a small ribbon on the page's edge, at the height where the reader was */
+  marks?: { page: number; y: number; last?: boolean }[];
 }
 
 const MAX_PIXELS = 4_200_000; // full page canvas budget
@@ -31,7 +33,7 @@ const previewsOf = (pdf: PDFDocumentProxy) => {
   return m;
 };
 
-export const PdfView = forwardRef<PdfViewHandle, Props>(function PdfView({ pdf, scroller, initialPage = 1, thumbs, onPage, onProgress, onTap }, ref) {
+export const PdfView = forwardRef<PdfViewHandle, Props>(function PdfView({ pdf, scroller, initialPage = 1, thumbs, onPage, onProgress, onTap, marks }, ref) {
   const n = pdf.numPages;
   const [sizes, setSizes] = useState<{ w: number; h: number }[]>([]);
   const [zoom, setZoom] = useState(1);
@@ -825,6 +827,7 @@ export const PdfView = forwardRef<PdfViewHandle, Props>(function PdfView({ pdf, 
             style={{ width: pageW(i), height: pageH(i) }}
           >
             <span className="pnum">{i + 1}</span>
+            {marks?.filter((m) => m.page === i + 1).map((m, k) => <i key={k} className={`pg-mark${m.last ? ' last' : ''}`} style={{ top: `${(m.y * 100).toFixed(2)}%` }} aria-hidden />)}
           </div>
         ))}
       </div>

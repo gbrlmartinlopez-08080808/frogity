@@ -12,6 +12,7 @@ export function DocxView({
   onProgress,
   onTap,
   onFail,
+  marks,
 }: {
   blob: Blob;
   scroller: HTMLElement | null;
@@ -20,6 +21,8 @@ export function DocxView({
   onProgress: (p: number) => void;
   onTap: () => void;
   onFail: () => void;
+  /** bookmarks (0‥1 through the document): a small tab at the edge, where the reader was */
+  marks?: { at: number; last?: boolean }[];
 }) {
   const host = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
@@ -117,6 +120,7 @@ export function DocxView({
         </div>
       )}
       <div ref={host} style={{ visibility: ready ? 'visible' : 'hidden' }} />
+      {ready && scroller && marks?.map((m, i) => <i key={i} className={`pg-mark docx-mark${m.last ? ' last' : ''}`} style={{ top: Math.round(m.at * Math.max(0, scroller.scrollHeight - scroller.clientHeight) + 70) }} aria-hidden />)}
     </div>
   );
 }

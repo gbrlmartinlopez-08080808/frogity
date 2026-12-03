@@ -55,7 +55,7 @@ export function Scrub({
   const [secs, setSecs] = useState<ScrubSection[]>([]);
   const [list, setList] = useState(false);
   const holdT = useRef(0);
-  const down = useRef({ x: 0, moved: false, opened: false, on: false });
+  const down = useRef({ x: 0, moved: false, opened: false, on: false, t: 0 });
   const snapped = useRef('');
   const track = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -105,6 +105,14 @@ export function Scrub({
     restT.current = window.setTimeout(() => setRest(null), 600);
   };
   const v = held ?? rest ?? value;
+  const openList = () => {
+    if (down.current.moved || down.current.opened) return;
+    down.current.opened = true;
+    tap('medium');
+    setHeld(null);
+    end();
+    setList(true);
+  };
   const at = (x: number) => {
     const r = track.current!.getBoundingClientRect();
     return Math.max(0, Math.min(1, (x - r.left) / r.width));
@@ -143,18 +151,11 @@ export function Scrub({
         setRest(null);
         const found = sections?.() ?? [];
         setSecs(found);
-        down.current = { x: e.clientX, moved: false, opened: false, on: true };
+        down.current = { x: e.clientX, moved: false, opened: false, on: true, t: performance.now() };
         clearTimeout(holdT.current);
         // held still: the bar freezes and the contents open (the book has not moved: nothing happens until the finger travels)
         if (found.length > 0 || marks?.length)
-          holdT.current = window.setTimeout(() => {
-            if (down.current.moved) return;
-            down.current.opened = true;
-            tap('medium');
-            setHeld(null);
-            end();
-            setList(true);
-          }, HOLD_MS);
+          holdT.current = window.setTimeout(openList, HOLD_MS);
         window.dispatchEvent(new CustomEvent('frogity:scrub', { detail: true }));
         setHeld(at(e.clientX));
         tap('select');
@@ -178,6 +179,8 @@ export function Scrub({
       onPointerUp={(e) => {
         clearTimeout(holdT.current);
         const was = down.current.on;
+        // held long enough, even if the phone was too busy to say so in time: that was a hold, not a tap
+        if (was && !down.current.moved && !down.current.opened && performance.now() - down.current.t >= HOLD_MS && (secs.length || marks?.length)) openList();
         down.current.on = false;
         if (down.current.opened || !was) return;
         setHeld(null);

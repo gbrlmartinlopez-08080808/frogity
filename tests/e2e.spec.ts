@@ -604,3 +604,86 @@ test('a paragraph that runs over a page is one paragraph again, and ligatures wr
   expect(out.first).toBe('always has something tear-her-down to say. She is affirming it; the office, the difficulty, an efficient plan.');
   expect(out.marker).toBe(true);
 });
+
+test('a bookmark is marked in the text itself, and with one bookmark per book a new one replaces the old', async ({ page }) => {
+  test.setTimeout(90000);
+  const errors = watch(page);
+  await openFresh(page);
+  await page.evaluate(async (text) => (await import('/src/lib/library.ts')).importText(text, 'Long book'), longBook());
+  await page.reload();
+  await page.getByRole('button', { name: 'Add', exact: true }).waitFor();
+  await openByName(page, 'Long book');
+  await page.locator('.flow p').first().waitFor();
+  await page.waitForTimeout(1200);
+  const go = (f: number) => page.evaluate((f) => {
+    const sc = document.querySelector('.reader-scroll')!;
+    sc.scrollTop = f * (sc.scrollHeight - sc.clientHeight);
+    sc.dispatchEvent(new Event('scroll'));
+  }, f);
+  const controls = async () => {
+    if (await page.locator('.r-top.hide').count()) await page.mouse.click(195, 420);
+    await page.waitForTimeout(500);
+  };
+  const mark = async () => {
+    await controls();
+    await page.locator('.r-top button[aria-label="Bookmark this spot"]').click();
+    await page.waitForTimeout(600);
+  };
+  await go(0.2);
+  await page.waitForTimeout(1000);
+  await mark();
+  await expect(page.locator('.flow .bm-at')).toHaveCount(1);
+  await go(0.6);
+  await page.waitForTimeout(1000);
+  await mark();
+  await expect(page.locator('.flow .bm-at')).toHaveCount(2);
+  await expect(page.locator('.flow .bm-at.bm-last')).toHaveCount(1);
+  // one bookmark per book: the next one moves the bookmark
+  await page.evaluate(async () => (await import('/src/lib/store.ts')).updateSettings({ oneBookmark: true }));
+  await go(0.8);
+  await page.waitForTimeout(1000);
+  await mark();
+  await expect(page.locator('.flow .bm-at')).toHaveCount(1);
+  expect((await page.evaluate(async () => (await (await import('/src/lib/db.ts')).all('marks')).filter((m) => !m.auto))).length).toBe(1);
+  expect(errors).toEqual([]);
+});
+
+test('the reading page follows the app between light and dark, keeping the one chosen for each', async ({ page }) => {
+  await openFresh(page);
+  const st = () => page.evaluate(async () => (await import('/src/lib/store.ts')).getState().settings.readerTheme);
+  const set = (o) => page.evaluate(async (o) => (await import('/src/lib/store.ts')).updateSettings(o), o);
+  await set({ appTheme: 'light' });
+  await expect.poll(st).toBe('paper');
+  await set({ appTheme: 'dark' });
+  await expect.poll(st).toBe('night');
+  await set({ readerTheme: 'dusk', readerFor: { light: 'paper', dark: 'dusk' } });
+  await set({ appTheme: 'light' });
+  await expect.poll(st).toBe('paper');
+  await set({ appTheme: 'dark' });
+  await expect.poll(st).toBe('dusk');
+});
+
+test('reaching the daily goal is said once a day', async ({ page }) => {
+  await openFresh(page);
+  await page.evaluate(async () => {
+    const s = await import('/src/lib/store.ts');
+    await s.updateSettings({ dailyGoal: 5 });
+    await s.addReading(5 * 60_000 + 1000);
+    await s.updateSettings({ dailyGoal: 10 });
+    await s.addReading(5 * 60_000 + 1000);
+  });
+  await page.waitForTimeout(600);
+  expect(await page.getByText('Goal reached — today’s light is blinking').count()).toBe(1);
+});
+
+test('a name in the book opens on what the book has said about it; an ordinary word on its definition', async ({ page }) => {
+  await page.goto('/');
+  const out = await page.evaluate(async () => {
+    const c = await import('/src/reader/character.ts');
+    const text = 'Stately, plump Buck Mulligan came from the stairhead. He called up, and Mulligan laughed. Stephen watched. Then Mulligan shaved, and Stephen waited by the tower. Later, far ahead, Mulligan swam in the sea.';
+    const upTo = text.indexOf('Later');
+    const info = c.charInfo(text, 'Mulligan', upTo);
+    return { name: c.isName(text, 'Mulligan'), word: c.isName(text, 'Stately'), count: info.count, total: info.total, ahead: info.passages.some((p) => p.includes('swam')) };
+  });
+  expect(out).toEqual({ name: true, word: false, count: 3, total: 4, ahead: false });
+});

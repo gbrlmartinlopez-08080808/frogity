@@ -119,6 +119,14 @@ export function Settings({ open, onClose }: { open: boolean; onClose: () => void
           </div>
           <Icon name="right" size={18} />
         </button>
+        <div className="row">
+          <Icon name="bookmark" />
+          <div className="grow">
+            <div className="row-label">{tr("One bookmark per book")}</div>
+            <div className="row-sub">{s.oneBookmark ? tr("A new bookmark moves the old one to where you are") : tr("New bookmarks are added; the old ones stay")}</div>
+          </div>
+          <Toggle on={!!s.oneBookmark} onChange={(v) => updateSettings({ oneBookmark: v })} label="One bookmark per book" />
+        </div>
         <button className="row" style={{ width: '100%', textAlign: 'left' }} onClick={() => setFonts(true)}>
           <Icon name="text" />
           <div className="grow">

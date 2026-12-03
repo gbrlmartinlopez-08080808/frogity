@@ -173,6 +173,18 @@ export function Interesting({ docs, onSwitch, onFindBooks }: { docs: DocMeta[]; 
     );
   }, []);
   useEffect(() => load(), [load]);
+  // the news is the day's news: coming back to the app, or back online, it is checked again (a copy from earlier today stays)
+  useEffect(() => {
+    const again = () => document.visibilityState === 'visible' && navigator.onLine !== false && load();
+    document.addEventListener('visibilitychange', again);
+    window.addEventListener('online', again);
+    const t = window.setInterval(again, 30 * 60_000);
+    return () => {
+      document.removeEventListener('visibilitychange', again);
+      window.removeEventListener('online', again);
+      clearInterval(t);
+    };
+  }, [load]);
   useEffect(
     () =>
       onBack(() => {

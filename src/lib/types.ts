@@ -75,6 +75,8 @@ export interface Bookmark {
   auto?: boolean;
   /** in a flowing view: the number of the block (paragraph, heading…) at the top of the screen when it was placed */
   block?: number;
+  /** on a page of the original: how far down the page (0…1) the reader was */
+  y?: number;
 }
 
 export type ReaderTheme = 'paper' | 'white' | 'dusk' | 'night';
@@ -116,6 +118,10 @@ export interface Settings {
   v: number; // settings schema version
   /** read each book with a voice of its own language (when one is installed) */
   autoVoice?: boolean;
+  /** the page colour chosen for reading while the app is light, and while it is dark (the reader follows the app) */
+  readerFor?: { light: ReaderTheme; dark: ReaderTheme };
+  /** a new bookmark replaces the book's earlier one (one bookmark per book) instead of being added to them */
+  oneBookmark?: boolean;
   /** the voice chosen for each reading language ('en' → 'neural:en_US-…', a phone voice id, or 'phone' for the phone's default) */
   voiceByLang?: Record<string, string>;
   /** show a Liquid view as flipping pages instead of one long scroll */

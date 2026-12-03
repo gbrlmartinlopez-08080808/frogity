@@ -16,6 +16,38 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    v: '8.0.5',
+    date: '2026-12-03',
+    areas: [
+      {
+        dir: 'bookmarks',
+        items: [
+          { file: 'in the text', what: 'Your bookmarks are marked in the text itself: a thin yellow ribbon in the margin beside the paragraph, or a small tab on the page.' },
+          { file: 'one per book', what: 'In Settings, choose whether a new bookmark is added or moves the old one to where you are.' },
+          { file: 'contents', what: 'Bookmarks in the contents look like the chapters around them.' },
+        ],
+      },
+      {
+        dir: 'reading',
+        items: [
+          { file: 'names', what: 'Look up a character or a place and see what the book has said about them so far, with a short summary from Froggy if you like. Nothing beyond where you are.' },
+          { file: 'dark mode', what: 'The reading page follows the app: dark with dark, light with light, keeping the colour you chose for each.' },
+        ],
+      },
+      {
+        dir: 'world',
+        items: [
+          { file: 'markets', what: 'A new Markets tab: the main stock indices, the biggest companies, gold, oil and bitcoin, with three months of prices.' },
+          { file: 'news', what: 'The news is checked again whenever you come back to the app or get a connection.' },
+        ],
+      },
+      {
+        dir: 'daily goal',
+        items: [{ file: 'once', what: 'Reaching your goal is said once a day, and the evening reminder skips a day whose goal is already met.' }],
+      },
+    ],
+  },
+  {
     v: '8.0.4',
     date: '2026-12-01',
     areas: [

@@ -98,11 +98,12 @@ export function countryOrder(home: string, skip: string[] = []): Country[] {
   return [h, ...TOP.filter((c) => c.cc !== h.cc)].filter((c) => !skip.includes(c.cc));
 }
 
-export type Section = 'general' | 'politics' | 'economy' | 'sports' | 'events' | 'holidays';
+export type Section = 'general' | 'politics' | 'economy' | 'markets' | 'sports' | 'events' | 'holidays';
 export const SECTIONS: { id: Section; label: string }[] = [
   { id: 'general', label: 'General' },
   { id: 'politics', label: 'Politics' },
   { id: 'economy', label: 'Economy' },
+  { id: 'markets', label: 'Markets' },
   { id: 'sports', label: 'Sports' },
   { id: 'events', label: 'Events' },
   { id: 'holidays', label: 'Holidays' },

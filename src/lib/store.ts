@@ -171,11 +171,13 @@ export async function addReading(ms: number, docId?: string) {
   const before = state.days[k] ?? 0;
   const days = { ...state.days, [k]: before + ms };
   const goalMs = state.settings.dailyGoal * 60_000;
-  if (before < goalMs && days[k] >= goalMs) window.dispatchEvent(new CustomEvent('quire:goal'));
+  const reached = before < goalMs && before + ms >= goalMs;
   const h = new Date().getHours();
   const row = [...(state.hours[k] ?? new Array(24).fill(0))];
   row[h] += ms;
   set({ days, hours: { ...state.hours, [k]: row } });
+  // (after the day's total is saved in memory, so the reminder planned on hearing it sees the goal met and moves to tomorrow)
+  if (reached) window.dispatchEvent(new CustomEvent('quire:goal'));
   await db.put('kv', 'hours', state.hours);
   await db.put('days', k, days[k]);
   if (docId) {
