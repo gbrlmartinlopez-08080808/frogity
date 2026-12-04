@@ -1,6 +1,6 @@
 {
  "v": 4,
- "built": "2026-11-20T07:30:15.108Z",
+ "built": "2026-12-04T09:33:06.568Z",
  "note": "Curated by Frogity; elections from Wikidata, refreshed through the day. Dates can move: check the organisers for the latest.",
  "events": [
   {
@@ -1578,7 +1578,7 @@
    "k": "election",
    "t": "Spanish general election",
    "w": "Spain",
-   "a": "2026-11-29",
+   "a": "2027-05-23",
    "cc": [
     "es"
    ],
@@ -1672,7 +1672,7 @@
    "k": "election",
    "t": "Swedish general election",
    "w": "Sweden",
-   "a": "2026-09-13",
+   "a": "2026-11-30",
    "cc": [
     "se"
    ],
@@ -1864,263 +1864,6 @@
   },
   {
    "k": "election",
-   "t": "Moroccan general election",
-   "w": "Morocco",
-   "a": "2026-09-23",
-   "cc": [
-    "ma"
-   ],
-   "icon": {
-    "cc": "ma"
-   },
-   "level": "national",
-   "wiki": "2026 Moroccan general election",
-   "auto": true
-  },
-  {
-   "k": "election",
-   "t": "Manx general election",
-   "w": "Isle of Man",
-   "a": "2026-09-24",
-   "cc": [
-    "im"
-   ],
-   "icon": {
-    "cc": "im"
-   },
-   "level": "national",
-   "wiki": "2026 Manx general election",
-   "auto": true
-  },
-  {
-   "k": "election",
-   "t": "São Toméan parliamentary election",
-   "w": "São Tomé and Príncipe",
-   "a": "2026-09-27",
-   "cc": [
-    "st"
-   ],
-   "icon": {
-    "cc": "st"
-   },
-   "level": "national",
-   "wiki": "2026 São Toméan parliamentary election",
-   "auto": true
-  },
-  {
-   "k": "election",
-   "t": "Bahamian parliamentary election",
-   "w": "The Bahamas",
-   "a": "2026-09-30",
-   "cc": [
-    "bs"
-   ],
-   "icon": {
-    "cc": "bs"
-   },
-   "level": "national",
-   "wiki": "2026 Bahamian parliamentary election",
-   "auto": true
-  },
-  {
-   "k": "election",
-   "t": "Santomean legislative election",
-   "w": "São Tomé and Príncipe",
-   "a": "2026-09-30",
-   "cc": [
-    "st"
-   ],
-   "icon": {
-    "cc": "st"
-   },
-   "level": "national",
-   "wiki": "2026 Santomean legislative election",
-   "auto": true
-  },
-  {
-   "k": "election",
-   "t": "Czech Senate election",
-   "w": "Czech Republic",
-   "a": "2026-10-01",
-   "cc": [
-    "cz"
-   ],
-   "icon": {
-    "cc": "cz"
-   },
-   "level": "national",
-   "wiki": "2026 Czech Senate election",
-   "auto": true
-  },
-  {
-   "k": "election",
-   "t": "Latvian parliamentary election",
-   "w": "Latvia",
-   "a": "2026-10-03",
-   "cc": [
-    "lv"
-   ],
-   "icon": {
-    "cc": "lv"
-   },
-   "level": "national",
-   "wiki": "2026 Latvian parliamentary election",
-   "auto": true
-  },
-  {
-   "k": "election",
-   "t": "Brazilian parliamentary election",
-   "w": "Brazil",
-   "a": "2026-10-04",
-   "cc": [
-    "br"
-   ],
-   "icon": {
-    "cc": "br"
-   },
-   "level": "national",
-   "wiki": "2026 Brazilian parliamentary election",
-   "auto": true
-  },
-  {
-   "k": "election",
-   "t": "Brazilian presidential election",
-   "w": "Brazil",
-   "a": "2026-10-04",
-   "b": "2026-10-25",
-   "cc": [
-    "br"
-   ],
-   "icon": {
-    "cc": "br"
-   },
-   "level": "national",
-   "wiki": "2026 Brazilian presidential election",
-   "auto": true
-  },
-  {
-   "k": "election",
-   "t": "Bosnian parliamentary election",
-   "w": "Bosnia and Herzegovina",
-   "a": "2026-10-04",
-   "cc": [
-    "ba"
-   ],
-   "icon": {
-    "cc": "ba"
-   },
-   "level": "national",
-   "wiki": "2026 Bosnian parliamentary election",
-   "auto": true
-  },
-  {
-   "k": "election",
-   "t": "Republika Srpska general election",
-   "w": "Bosnia and Herzegovina",
-   "a": "2026-10-04",
-   "cc": [
-    "ba"
-   ],
-   "icon": {
-    "cc": "ba"
-   },
-   "level": "national",
-   "wiki": "2026 Republika Srpska general election",
-   "auto": true
-  },
-  {
-   "k": "election",
-   "t": "Federation of Bosnia and Herzegovina general election",
-   "w": "Bosnia and Herzegovina",
-   "a": "2026-10-04",
-   "cc": [
-    "ba"
-   ],
-   "icon": {
-    "cc": "ba"
-   },
-   "level": "national",
-   "wiki": "2026 Federation of Bosnia and Herzegovina general election",
-   "auto": true
-  },
-  {
-   "k": "election",
-   "t": "Bosnian presidential election",
-   "w": "Bosnia and Herzegovina",
-   "a": "2026-10-04",
-   "cc": [
-    "ba"
-   ],
-   "icon": {
-    "cc": "ba"
-   },
-   "level": "national",
-   "wiki": "2022 Bosnian presidential election",
-   "auto": true
-  },
-  {
-   "k": "election",
-   "t": "Brazilian general election",
-   "w": "Brazil",
-   "a": "2026-10-04",
-   "b": "2026-10-25",
-   "cc": [
-    "br"
-   ],
-   "icon": {
-    "cc": "br"
-   },
-   "level": "national",
-   "wiki": "2026 Brazilian general election",
-   "auto": true
-  },
-  {
-   "k": "election",
-   "t": "Bosnian general election",
-   "w": "Bosnia and Herzegovina",
-   "a": "2026-10-04",
-   "cc": [
-    "ba"
-   ],
-   "icon": {
-    "cc": "ba"
-   },
-   "level": "national",
-   "wiki": "2026 Bosnian general election",
-   "auto": true
-  },
-  {
-   "k": "election",
-   "t": "first round of Brazilian presidential election, 2026",
-   "w": "Brazil",
-   "a": "2026-10-04",
-   "cc": [
-    "br"
-   ],
-   "icon": {
-    "cc": "br"
-   },
-   "level": "national",
-   "wiki": "first round of Brazilian presidential election, 2026",
-   "auto": true
-  },
-  {
-   "k": "election",
-   "t": "São Paulo general election",
-   "w": "Brazil",
-   "a": "2026-10-04",
-   "cc": [
-    "br"
-   ],
-   "icon": {
-    "cc": "br"
-   },
-   "level": "national",
-   "wiki": "2026 São Paulo general election",
-   "auto": true
-  },
-  {
-   "k": "election",
    "t": "Quebec general election",
    "w": "Canada",
    "a": "2026-10-05",
@@ -2163,6 +1906,36 @@
    },
    "level": "national",
    "wiki": "2026 Bulgarian presidential election",
+   "auto": true
+  },
+  {
+   "k": "election",
+   "t": "Brazilian presidential election",
+   "w": "Brazil",
+   "a": "2026-10-25",
+   "cc": [
+    "br"
+   ],
+   "icon": {
+    "cc": "br"
+   },
+   "level": "national",
+   "wiki": "2026 Brazilian presidential election",
+   "auto": true
+  },
+  {
+   "k": "election",
+   "t": "Brazilian general election",
+   "w": "Brazil",
+   "a": "2026-10-25",
+   "cc": [
+    "br"
+   ],
+   "icon": {
+    "cc": "br"
+   },
+   "level": "national",
+   "wiki": "2026 Brazilian general election",
    "auto": true
   },
   {
@@ -2347,17 +2120,47 @@
   },
   {
    "k": "election",
-   "t": "Guinea-Bissau general election",
-   "w": "Guinea-Bissau",
-   "a": "2026-12-06",
+   "t": "Indonesian vice-presidential election",
+   "w": "Indonesia",
+   "a": "2026-12-11",
    "cc": [
-    "gw"
+    "id"
    ],
    "icon": {
-    "cc": "gw"
+    "cc": "id"
    },
    "level": "national",
-   "wiki": "2026 Guinea-Bissau general election",
+   "wiki": "2026 Indonesian vice-presidential election",
+   "auto": true
+  },
+  {
+   "k": "election",
+   "t": "Dominican general election",
+   "w": "Dominica",
+   "a": "2026-12-16",
+   "cc": [
+    "dm"
+   ],
+   "icon": {
+    "cc": "dm"
+   },
+   "level": "national",
+   "wiki": "2026 Dominican general election",
+   "auto": true
+  },
+  {
+   "k": "election",
+   "t": "Serbian presidential election",
+   "w": "Serbia",
+   "a": "2026-12-27",
+   "cc": [
+    "rs"
+   ],
+   "icon": {
+    "cc": "rs"
+   },
+   "level": "national",
+   "wiki": "Serbian presidential election",
    "auto": true
   },
   {
@@ -2405,6 +2208,22 @@
    },
    "level": "national",
    "wiki": "2027 Albanian presidential election",
+   "auto": true
+  },
+  {
+   "k": "election",
+   "t": "Kenyan presidential election",
+   "w": "Kenya",
+   "a": "2027-01-01",
+   "when": "2027",
+   "cc": [
+    "ke"
+   ],
+   "icon": {
+    "cc": "ke"
+   },
+   "level": "national",
+   "wiki": "2027 Kenyan presidential election",
    "auto": true
   },
   {
@@ -2457,6 +2276,22 @@
   },
   {
    "k": "election",
+   "t": "Maltese general election",
+   "w": "Malta",
+   "a": "2027-01-01",
+   "when": "2027",
+   "cc": [
+    "mt"
+   ],
+   "icon": {
+    "cc": "mt"
+   },
+   "level": "national",
+   "wiki": "2027 Maltese general election",
+   "auto": true
+  },
+  {
+   "k": "election",
    "t": "Gambian parliamentary election",
    "w": "The Gambia",
    "a": "2027-01-01",
@@ -2469,22 +2304,6 @@
    },
    "level": "national",
    "wiki": "2027 Gambian parliamentary election",
-   "auto": true
-  },
-  {
-   "k": "election",
-   "t": "Kenyan presidential election",
-   "w": "Kenya",
-   "a": "2027-01-01",
-   "when": "2027",
-   "cc": [
-    "ke"
-   ],
-   "icon": {
-    "cc": "ke"
-   },
-   "level": "national",
-   "wiki": "2027 Kenyan presidential election",
    "auto": true
   },
   {
@@ -2565,22 +2384,6 @@
    },
    "level": "national",
    "wiki": "2027 Nicaraguan presidential election",
-   "auto": true
-  },
-  {
-   "k": "election",
-   "t": "Maltese general election",
-   "w": "Malta",
-   "a": "2027-01-01",
-   "when": "2027",
-   "cc": [
-    "mt"
-   ],
-   "icon": {
-    "cc": "mt"
-   },
-   "level": "national",
-   "wiki": "2027 Maltese general election",
    "auto": true
   },
   {
@@ -2895,32 +2698,17 @@
   },
   {
    "k": "election",
-   "t": "Madrilenian regional election",
-   "w": "Spain",
-   "a": "2027-05-23",
+   "t": "Burundian presidential election",
+   "w": "Burundi",
+   "a": "2027-05-03",
    "cc": [
-    "es"
+    "bi"
    ],
    "icon": {
-    "cc": "es"
+    "cc": "bi"
    },
-   "level": "regional",
-   "wiki": "Madrilenian regional election",
-   "auto": true
-  },
-  {
-   "k": "election",
-   "t": "Cantabrian regional election",
-   "w": "Spain",
-   "a": "2027-05-23",
-   "cc": [
-    "es"
-   ],
-   "icon": {
-    "cc": "es"
-   },
-   "level": "regional",
-   "wiki": "Cantabrian regional election",
+   "level": "national",
+   "wiki": "2027 Burundian presidential election",
    "auto": true
   },
   {
@@ -3416,6 +3204,21 @@
   },
   {
    "k": "election",
+   "t": "Guinea-Bissau general election",
+   "w": "Guinea-Bissau",
+   "a": "2028-11-26",
+   "cc": [
+    "gw"
+   ],
+   "icon": {
+    "cc": "gw"
+   },
+   "level": "national",
+   "wiki": "2026 Guinea-Bissau general election",
+   "auto": true
+  },
+  {
+   "k": "election",
    "t": "Togolese parliamentary election",
    "w": "Togo",
    "a": "2028-12-01",
@@ -3543,38 +3346,6 @@
   },
   {
    "k": "election",
-   "t": "Turkmenistan presidential election",
-   "w": "Turkmenistan",
-   "a": "2029-01-01",
-   "when": "2029",
-   "cc": [
-    "tm"
-   ],
-   "icon": {
-    "cc": "tm"
-   },
-   "level": "national",
-   "wiki": "2029 Turkmenistan presidential election",
-   "auto": true
-  },
-  {
-   "k": "election",
-   "t": "Equatorial Guinean presidential election",
-   "w": "Equatorial Guinea",
-   "a": "2029-01-01",
-   "when": "2029",
-   "cc": [
-    "gq"
-   ],
-   "icon": {
-    "cc": "gq"
-   },
-   "level": "national",
-   "wiki": "2029 Equatorial Guinean presidential election",
-   "auto": true
-  },
-  {
-   "k": "election",
    "t": "Thuringian state election",
    "w": "Germany",
    "a": "2029-01-01",
@@ -3619,6 +3390,38 @@
    },
    "level": "regional",
    "wiki": "2029 Brandenburg state election",
+   "auto": true
+  },
+  {
+   "k": "election",
+   "t": "Turkmenistan presidential election",
+   "w": "Turkmenistan",
+   "a": "2029-01-01",
+   "when": "2029",
+   "cc": [
+    "tm"
+   ],
+   "icon": {
+    "cc": "tm"
+   },
+   "level": "national",
+   "wiki": "2029 Turkmenistan presidential election",
+   "auto": true
+  },
+  {
+   "k": "election",
+   "t": "Equatorial Guinean presidential election",
+   "w": "Equatorial Guinea",
+   "a": "2029-01-01",
+   "when": "2029",
+   "cc": [
+    "gq"
+   ],
+   "icon": {
+    "cc": "gq"
+   },
+   "level": "national",
+   "wiki": "2029 Equatorial Guinean presidential election",
    "auto": true
   },
   {
