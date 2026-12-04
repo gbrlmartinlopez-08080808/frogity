@@ -51,13 +51,17 @@ export async function openPdfBlob(blob: Blob): Promise<PDFDocumentProxy> {
   return pdfjs.getDocument({ ...common, range: new BlobRange(blob) }).promise;
 }
 
-/** Render a page into a fresh canvas at the given CSS-pixel scale (already multiplied by DPR if wanted). */
-export async function renderPage(page: PDFPageProxy, scale: number, canvas?: HTMLCanvasElement) {
+/**
+ * Render a page into a fresh canvas at the given CSS-pixel scale (already multiplied by DPR if wanted). `read`: its pixels will
+ * be read back (the converters), so the canvas is kept in memory rather than on the graphics chip, where every read stalls the
+ * screen while the picture is copied back.
+ */
+export async function renderPage(page: PDFPageProxy, scale: number, canvas?: HTMLCanvasElement, read = false) {
   const viewport = page.getViewport({ scale });
   const c = canvas ?? document.createElement('canvas');
   c.width = Math.ceil(viewport.width);
   c.height = Math.ceil(viewport.height);
-  const ctx = c.getContext('2d', { willReadFrequently: false })!;
+  const ctx = c.getContext('2d', { willReadFrequently: read })!;
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, c.width, c.height);
   await page.render({ canvas: c, canvasContext: ctx, viewport }).promise;

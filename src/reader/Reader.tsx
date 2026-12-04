@@ -20,7 +20,7 @@ import { PixelBar, PixelLoader, Segmented, Sheet, toast } from '../ui/kit';
 import { PdfView, type PdfViewHandle } from './PdfView';
 import { DocxView } from './DocxView';
 import { HighlightMenu, LookupCard, SelectionMenu, ZoomViewer, type CharacterLookup } from './Lookup';
-import { charInfo, charSummary, isName } from './character';
+import { charInfo, charSummary, findName } from './character';
 import { ListenBar } from './ListenBar';
 import { bookLang as readingLang, warmVoiceFor } from '../lib/voices';
 import { ContentsSheet, MoreSheet, THEMES, TypeSheet, type MoreAction } from './sheets';
@@ -116,24 +116,34 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
   const [lookupChar, setLookupChar] = useState<CharacterLookup | null>(null);
   const lookupSeq = useRef(0);
   const setLookup = (w: string | null) => {
-    setLookupWord(w);
     setLookupChar(null);
     const my = ++lookupSeq.current;
     const word = (w ?? '').trim();
-    if (!word || /\s/.test(word)) return;
+    if (!word || word.split(/\s+/).length > 5) return setLookupWord(w);
+    /** what the book says about the name (only up to where the reader has got) */
+    const fromBook = (text: string) => {
+      const ref = findName(text, word);
+      if (!ref) return null;
+      const reached = isPdf && !liquid ? page / Math.max(1, doc.pages ?? 1) : progRef.current;
+      const info = charInfo(text, ref, Math.round(text.length * Math.min(1, reached)) + 600);
+      return {
+        info,
+        strong: ref.strong,
+        aiOk: !!getState().settings.aiOk,
+        onConsent: () => void updateSettings({ aiOk: true }),
+        summary: () => charSummary(info, doc.name, id, flowRef.current?.dataset.lang),
+      };
+    };
+    // the book's text is usually at hand already: the card then opens on the right tab at once (never the dictionary first and
+    // the book a moment later); otherwise it opens as it is and the book's tab joins it when the text is ready
+    if (docText.current) {
+      setLookupChar(fromBook(docText.current));
+      setLookupWord(w);
+      return;
+    }
+    setLookupWord(w);
     void getDocTextRef.current().then(
-      (text) => {
-        if (my !== lookupSeq.current || !isName(text, word)) return;
-        // only what the reader has reached (and the screen they are on): nothing ahead is shown or sent
-        const reached = isPdf && !liquid ? page / Math.max(1, doc.pages ?? 1) : progRef.current;
-        const info = charInfo(text, word, Math.round(text.length * Math.min(1, reached)) + 600);
-        setLookupChar({
-          info,
-          aiOk: !!getState().settings.aiOk,
-          onConsent: () => void updateSettings({ aiOk: true }),
-          summary: () => charSummary(info, doc.name, id, flowRef.current?.dataset.lang),
-        });
-      },
+      (text) => my === lookupSeq.current && setLookupChar(fromBook(text)),
       () => {},
     );
   };
@@ -141,8 +151,10 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
   const [selRect, setSelRect] = useState<DOMRect | null>(null);
   const [zoom, setZoom] = useState<{ src: string; mask: boolean; ratio: number } | null>(null);
   const [toc, setToc] = useState<TocEntry[]>([]);
-  const [clockMode, setClockMode] = useState<'time' | 'left'>('time');
-  const [now, setNow] = useState(() => new Date());
+  /** the little figure at the bottom left: the time left (as it opens), or the page you are on */
+  const [chipMode, setChipMode] = useState<'left' | 'page'>('left');
+  // (a quiet redraw every quarter of a minute keeps the time left current)
+  const [, setNow] = useState(() => new Date());
   const [progress, setProgress] = useState(doc.progress);
   const [page, setPage] = useState(doc.kind === 'pdf' && doc.position ? Math.max(1, Math.round(doc.position.value)) : 1);
   const [listenFrom, setListenFrom] = useState<number | null>(null);
@@ -691,7 +703,7 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
       const st = live.current;
       if (active) {
         const dt = Math.min(n - last, 30_000);
-        addReading(dt, id);
+        addReading(dt, id, listeningRef.current);
         session += dt;
         // --- learn the reader's own speed (smoothly: each minute of evidence moves it a fifth of the way)
         const dp = progRef.current - lastProg;
@@ -1077,8 +1089,54 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
     if (m === 'page') setTimeout(() => pdfRef.current?.goTo(page), 100);
   };
 
+  // ---- Read ⇄ Listen: the Listen card folds itself into the ball on the bar (that ball is where the reading is), and opens
+  // out of it again. One shape all the way: the card's corners round off as it shrinks onto the ball, its contents fade first.
+  const listenBox = useRef<HTMLDivElement>(null);
+  const [listenFolding, setListenFolding] = useState(false);
+  const openFrom = useRef<{ x: number; y: number } | null>(null);
+  const popBall = useRef(false);
+  const still = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const ballAt = () => {
+    const r = document.querySelector('.r-dock .bar-slot .scrub-thumb')?.getBoundingClientRect();
+    return r && r.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+  };
+  /** the card as it is, and as the ball (14px, at `to`) */
+  const asBall = (card: HTMLElement, to: { x: number; y: number }): Keyframe[] => {
+    const r = card.getBoundingClientRect();
+    const d = 14;
+    const ix = Math.max(0, (r.width - d) / 2);
+    const iy = Math.max(0, (r.height - d) / 2);
+    const cs = getComputedStyle(card);
+    const round = cs.borderTopLeftRadius || '28px';
+    // (the card takes the ball's own colour as it closes on it, so it is plainly the ball it becomes)
+    const ball = getComputedStyle(document.querySelector('.r-dock .bar-slot .scrub-thumb') ?? card).backgroundColor;
+    const move = `translate(${to.x - (r.left + r.width / 2)}px, ${to.y - (r.top + r.height / 2)}px)`;
+    return [
+      { transform: 'translate(0px, 0px)', clipPath: `inset(0px 0px 0px 0px round ${round})`, backgroundColor: cs.backgroundColor, offset: 0 },
+      { backgroundColor: cs.backgroundColor, offset: 0.45 },
+      { transform: move, clipPath: `inset(${iy}px ${ix}px ${iy}px ${ix}px round ${d / 2}px)`, backgroundColor: ball, boxShadow: 'none', offset: 1 },
+    ];
+  };
+  const listenCard = () => listenBox.current?.querySelector<HTMLElement>('.listen') ?? null;
+  useLayoutEffect(() => {
+    const card = listen ? listenCard() : null;
+    const from = openFrom.current;
+    openFrom.current = null;
+    if (!card || !from) return;
+    card.getAnimations().forEach((a) => a.cancel()); // (its own rise is replaced by the opening)
+    card.animate(asBall(card, from).reverse().map((k) => ({ ...k, offset: 1 - Number(k.offset) })), { duration: 430, easing: 'cubic-bezier(.2,.85,.25,1)' });
+    for (const el of Array.from(card.children) as HTMLElement[]) el.animate([{ opacity: 0 }, { opacity: 0, offset: 0.35 }, { opacity: 1 }], { duration: 430, easing: 'ease-out' });
+  }, [listen]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (listen || !popBall.current) return;
+    popBall.current = false;
+    // the ball takes the card in: a small bounce
+    requestAnimationFrame(() => document.querySelector('.r-dock .bar-slot .scrub-thumb')?.animate([{ transform: 'scale(1.9)' }, { transform: 'scale(0.9)', offset: 0.6 }, { transform: 'scale(1)' }], { duration: 380, easing: 'ease-out' }));
+  }, [listen]);
+
   const toggleListen = (v: 'read' | 'listen') => {
     if (v === 'listen') {
+      if (listenFolding) return;
       if (paged) {
         // Listen follows the text down the page; with turning pages it would have nothing steady to follow
         toast('Listen works with scrolling. Switch to scrolling →', undefined, () => {
@@ -1093,12 +1151,29 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
         return;
       }
       if (!liquid) switchMode('liquid');
+      openFrom.current = still() ? null : ballAt();
       setListen(true);
       setChrome(true);
-    } else setListen(false);
+      return;
+    }
+    const card = listenCard();
+    const to = ballAt();
+    if (!listen || listenFolding || !card || !to || still()) return void setListen(false);
+    setListenFolding(true);
+    for (const el of Array.from(card.children) as HTMLElement[]) el.animate([{ opacity: 1 }, { opacity: 0, offset: 0.4 }, { opacity: 0 }], { duration: 340, fill: 'forwards' });
+    const anim = card.animate(asBall(card, to), { duration: 340, easing: 'cubic-bezier(.55,0,.3,1)', fill: 'forwards' });
+    const done = () => {
+      popBall.current = true;
+      setListen(false);
+      setListenFolding(false);
+    };
+    anim.onfinish = done;
+    anim.oncancel = done;
   };
 
-
+  const contentTapRef = useRef<(e: React.MouseEvent) => void>(() => {});
+  /** the same function from render to render (so the pages are not redrawn for nothing) */
+  const onPageTap = useCallback((e: React.MouseEvent) => contentTapRef.current(e), []);
   const onContentTap = (e: React.MouseEvent) => {
     if (selectionText()) return;
     const target = e.target as HTMLElement;
@@ -1147,6 +1222,7 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
     if (listening && target.closest('.s')) return;
     setChrome((c) => !c);
   };
+  contentTapRef.current = onContentTap;
 
   // the natural voice chosen for this book's language is loaded (or finishes downloading) in the background while the book is
   // read, so pressing Listen starts in that voice straight away
@@ -1504,7 +1580,21 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
     return text;
   };
 
-  getDocTextRef.current = getDocText;
+  // (one gathering at a time: a lookup asked for while it is under way waits for the same one)
+  const textJob = useRef<Promise<string> | null>(null);
+  getDocTextRef.current = () => (textJob.current ??= getDocText().finally(() => (textJob.current = null)));
+  // the book's text is gathered as soon as words start being selected (before Define is pressed), so a name is looked up
+  // at once; nothing is done for readers who never select anything
+  useEffect(() => {
+    if ((!flowReady && !pdf) || growing) return;
+    const warm = () => {
+      if (docText.current || !document.getSelection()?.toString().trim()) return;
+      document.removeEventListener('selectionchange', warm);
+      void getDocTextRef.current().catch(() => {});
+    };
+    document.addEventListener('selectionchange', warm);
+    return () => document.removeEventListener('selectionchange', warm);
+  }, [flowReady, pdf, growing]);
   usePager(scroller, paged);
 
   // ---- switching between scrolling and turning pages keeps the reader on the same words, and fades instead of jumping
@@ -1772,6 +1862,18 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
   wordsRef.current = words;
   const minutesLeft = liquid || !isPdf ? Math.max(1, Math.round((words * (1 - progress)) / settings.wpm)) : Math.max(1, Math.round((((doc.pages ?? 1) - page + 1) * settings.secPerPage) / 60));
 
+  /** the page you are on, out of all of them, whatever the view: the PDF's own pages; the screens of a book read by turning
+   *  pages; otherwise book-sized pages (about 275 words each) */
+  const pageFigure = () => {
+    if (isPdf && doc.pages) return `${page}/${doc.pages}`;
+    if (paged && scroller) return `${pageIndex(scroller) + 1}/${pageCount(scroller)}`;
+    if (words > 50) {
+      const all = Math.max(1, Math.ceil(words / 275));
+      return `${Math.min(all, Math.floor(progress * all) + 1)}/${all}`;
+    }
+    return `${Math.round(progress * 100)}%`;
+  };
+
   const moreActions: MoreAction[] = [
     { id: 'find', label: 'Search', icon: 'search', quick: true },
     { id: 'contents', label: 'Contents', icon: 'list', quick: true },
@@ -1843,7 +1945,7 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
             <PixelLoader grid={4} size={7} label="opening" />
           </div>
         ) : showPdfPages ? (
-          <PdfView ref={pdfRef} pdf={pdf} scroller={scroller} initialPage={page} thumbs={thumbs} onPage={onPdfPage} onProgress={setProg} onTap={onContentTap} marks={pageMarks} />
+          <PdfView ref={pdfRef} pdf={pdf} scroller={scroller} initialPage={page} thumbs={thumbs} onPage={onPdfPage} onProgress={setProg} onTap={onPageTap} marks={pageMarks} />
         ) : isDocx && !liquid ? (
           docxBlob ? (
             <DocxView blob={docxBlob} scroller={scroller} initial={doc.position?.mode === 'page' ? doc.position.value : 0} onProgress={setProg} onTap={onContentTap as unknown as () => void} onFail={() => setDocxFail(true)} marks={barMarks} />
@@ -1969,7 +2071,7 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
       <EndNote uri={!!doc.uri} />
       {finale && <Finale title={doc.name} onDone={() => void finishNow()} />}
 
-      {liquid && <div className="r-fade" style={{ opacity: chrome || listen ? 1 : 0.55 }} />}
+      {flowing && <div className="r-fade" style={{ opacity: chrome || listen ? 1 : 0.55 }} />}
 
       {!listen && !chrome && barOk && find === null && <EdgeScrub vertical={!paged} ariaLabel="Position in the book" label={edgeLabel} onChange={barChange} />}
 
@@ -2009,7 +2111,7 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
           </div>
         )}
         {listen && (
-          <div style={{ width: '100%', display: 'flex', justifyContent: 'center', marginBottom: 10 }}>
+          <div ref={listenBox} style={{ width: '100%', display: 'flex', justifyContent: 'center', marginBottom: 10, pointerEvents: listenFolding ? 'none' : undefined }}>
             <ListenBar root={flowRef.current} scroller={scroller} startAt={listenFrom} onPlaying={setListening} docId={id} title={doc.name} coverId={doc.coverId} barSlot={barSlot} key={flowReady} />
           </div>
         )}
@@ -2017,14 +2119,13 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
           {!listen && barOk && <Scrub ariaLabel="Position in the book" value={barValue} label={barLabel} onChange={barChange} sections={toc.length > 1 ? sectionsOnBar : undefined} onSection={(i) => goSection(toc[i])} ticks={secTicks} marks={barMarks} onMark={(i) => ownMarks[i] && goMark(ownMarks[i])} />}
         </div>
         <div className="r-dock-row compact">
-          <button className="timechip" onClick={() => setClockMode((m) => (m === 'time' ? 'left' : 'time'))} aria-label={tr("Clock / time left")}>
-            <Icon name="clock" size={15} />
-            <span>{clockMode === 'time' ? now.toLocaleTimeString(loc(), { hour: '2-digit', minute: '2-digit', hour12: false }) : `${minutesLeft}m left`}</span>
+          <button className="timechip" onClick={() => (tap('select'), setChipMode((m) => (m === 'left' ? 'page' : 'left')))} aria-label={chipMode === 'left' ? `${tr('About')} ${minutesLeft} ${tr('minutes left')} · ${tr('tap for the page')}` : `${tr('Page')} ${pageFigure()} · ${tr('tap for the time left')}`}>
+            <span key={chipMode} className="timechip-v">{chipMode === 'left' ? `${minutesLeft}m` : pageFigure()}</span>
           </button>
           {textual ? (
             <Segmented
               className="compact"
-              value={listen ? 'listen' : 'read'}
+              value={listen && !listenFolding ? 'listen' : 'read'}
               onChange={toggleListen}
               options={[
                 { value: 'read', label: 'Read' },

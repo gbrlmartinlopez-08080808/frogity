@@ -680,10 +680,29 @@ test('a name in the book opens on what the book has said about it; an ordinary w
   await page.goto('/');
   const out = await page.evaluate(async () => {
     const c = await import('/src/reader/character.ts');
-    const text = 'Stately, plump Buck Mulligan came from the stairhead. He called up, and Mulligan laughed. Stephen watched. Then Mulligan shaved, and Stephen waited by the tower. Later, far ahead, Mulligan swam in the sea.';
+    const text =
+      'Stately, plump Buck Mulligan came from the stairhead. He called up, and Mulligan laughed. Stephen watched. Then Mulligan shaved, and Stephen waited by the tower. ' +
+      'Mr. Darcy bowed. Everyone looked at Darcy, and Mr. Darcy said nothing. Elizabeth smiled at Darcy. ' +
+      '"Draw me a sheep," said the little prince. The little prince laughed. I looked at the little prince, and the little prince slept. Where was the little prince? ' +
+      'Later, far ahead, Mulligan swam in the sea.';
     const upTo = text.indexOf('Later');
-    const info = c.charInfo(text, 'Mulligan', upTo);
-    return { name: c.isName(text, 'Mulligan'), word: c.isName(text, 'Stately'), count: info.count, total: info.total, ahead: info.passages.some((p) => p.includes('swam')) };
+    const ref = c.findName(text, 'Mulligan');
+    const info = c.charInfo(text, ref, upTo);
+    const darcy = c.findName(text, 'Mr. Darcy');
+    const prince = c.findName(text, 'the little prince');
+    return {
+      name: !!ref,
+      word: c.findName(text, 'Stately'),
+      sheep: c.findName(text, 'sheep'),
+      count: info.count,
+      total: info.total,
+      ahead: info.passages.some((p) => p.includes('swam')),
+      aka: info.aka,
+      possessive: c.findName(text, 'Mulligan’s')?.name,
+      full: c.findName(text, 'Buck Mulligan')?.forms,
+      darcy: darcy && c.charInfo(text, darcy, upTo).count,
+      prince: prince && { name: prince.name, n: c.charInfo(text, prince, upTo).count },
+    };
   });
-  expect(out).toEqual({ name: true, word: false, count: 3, total: 4, ahead: false });
+  expect(out).toEqual({ name: true, word: null, sheep: null, count: 3, total: 4, ahead: false, aka: [], possessive: 'Mulligan', full: ['Buck Mulligan', 'Mulligan'], darcy: 4, prince: { name: 'Little prince', n: 5 } });
 });

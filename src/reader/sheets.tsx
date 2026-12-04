@@ -87,6 +87,8 @@ export function TypeSheet({ open, onClose, isPdf, mode, onMode, prep, pages, onR
             <Ruler value={s.margin} min={8} max={56} step={2} onChange={(v) => updateSettings({ margin: v })} format={(v) => `${v}`} label="Margins" />
             <div className="section-label">{tr("layout")}</div>
             <Segmented
+              light
+              className="w100 halves"
               value={s.pageFlip ? 'pages' : 'scroll'}
               onChange={(v) => updateSettings({ pageFlip: v === 'pages' })}
               options={[
@@ -94,7 +96,7 @@ export function TypeSheet({ open, onClose, isPdf, mode, onMode, prep, pages, onR
                 { value: 'pages', label: 'Flip pages' },
               ]}
             />
-            <div className="row-sub" style={{ marginTop: 6 }}>{tr("Pages: swipe sideways or tap the edges to turn, and the bar below moves through the book. (Text views only.)")}</div>
+            <div className="row-sub" style={{ marginTop: 8, lineHeight: 1.45 }}>{tr("Pages: swipe sideways or tap the edges to turn, and the bar below moves through the book. (Text views only.)")}</div>
             <div className="row" style={{ marginTop: 8 }}>
               <div className="grow">
                 <div className="row-label">{tr("Justify text")}</div>

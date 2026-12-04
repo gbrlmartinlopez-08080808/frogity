@@ -122,13 +122,14 @@ export default function App() {
       const s = getState().settings;
       const isDark = (t: string) => t === 'dusk' || t === 'night';
       const want = s.readerFor?.[dark ? 'dark' : 'light'] ?? (isDark(s.readerTheme) === dark ? s.readerTheme : dark ? 'night' : 'paper');
-      if (want !== s.readerTheme) void updateSettings({ readerTheme: want });
+      // only once the saved settings are in: before that, writing would save the defaults over them
+      if (getState().ready && want !== s.readerTheme) void updateSettings({ readerTheme: want });
       if (!openId) setStatusBar(dark, dark ? '#0d0d0d' : '#efeeec');
     };
     apply();
     mq.addEventListener('change', apply);
     return () => mq.removeEventListener('change', apply);
-  }, [appTheme, openId]);
+  }, [appTheme, openId, ready]);
 
   const addFiles = useCallback(async (files: { blob: Blob; name: string }[], openFirst: boolean) => {
     let first: DocMeta | null = null;

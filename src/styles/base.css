@@ -338,7 +338,7 @@ textarea {
   display: grid;
   grid-template-columns: 52px 1fr 52px;
   align-items: center;
-  padding: 8px 18px 10px;
+  padding: 8px 18px 2px;
   flex: none;
 }
 .sheet-head h3 {
@@ -359,7 +359,10 @@ textarea {
 .sheet-body {
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 0 20px 8px;
+  /* what scrolls up under the title fades out instead of being cut off mid-line */
+  padding: 8px 20px 8px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 10px);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 10px);
   -webkit-overflow-scrolling: touch;
   min-width: 0;
 }
@@ -574,6 +577,9 @@ textarea {
 
 .recovery { max-width: 560px; padding: 40px 24px; margin: auto; }
 :focus-visible { outline: 3px solid #347865; outline-offset: 3px; }
+/* a phone's back gesture counts as a key, and focus going back to the button that opened a sheet then drew this ring on it:
+   the ring is for moving around with Tab, so it shows only once Tab has been used */
+:root:not([data-keys]) :focus-visible { outline: none; }
 .game-controls { display:flex; flex-wrap:wrap; gap:12px; padding:10px 16px; align-items:center; justify-content:space-between; }
 .game-controls label { display:flex; align-items:center; gap:8px; }
 .game-pause { position:absolute; inset:110px 0 0; z-index:20; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; background:var(--bg, #efeeec); }

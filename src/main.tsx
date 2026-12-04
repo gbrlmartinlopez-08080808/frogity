@@ -31,6 +31,10 @@ window.addEventListener('resize', () => {
   }, 300);
 });
 
+// the focus ring only for people moving around with the keyboard (see :focus-visible in base.css)
+addEventListener('keydown', (e: KeyboardEvent) => e.key === 'Tab' && (document.documentElement.dataset.keys = '1'), true);
+addEventListener('pointerdown', () => delete document.documentElement.dataset.keys, true);
+
 createRoot(document.getElementById('root')!).render(
   <ErrorBoundary>
     <Suspense fallback={<p role="status">Opening Frogity…</p>}><App /></Suspense>

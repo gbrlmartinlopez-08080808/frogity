@@ -135,11 +135,28 @@ export async function pdfToLiquid(
       else all.push(...blocks);
       onBlocks(blocks, { page: i, pages: pdf.numPages });
       await slice(0); // a turn for the screen between pages (without timers: those crawl in the background)
+      await handsOff(); // and the next page waits while the reader is scrolling or touching the screen
     }
   } finally {
     pdf.loadingTask.destroy();
   }
   return { blocks: all, scannedPages: scanned };
+}
+
+// ---------------------------------------------------------------- the reader's hands come first
+let touched = 0;
+if (typeof window !== 'undefined')
+  for (const ev of ['pointerdown', 'pointermove', 'wheel', 'scroll', 'touchmove'])
+    window.addEventListener(ev, () => (touched = performance.now()), { capture: true, passive: true });
+/**
+ * Waits until the reader has left the screen alone for a moment (at most a couple of seconds: a reader who never stops
+ * scrolling still gets their book). Each page of the conversion is a stretch of work on the screen's own thread; done in a
+ * pause, it is never felt as a stutter under the finger.
+ */
+async function handsOff() {
+  const start = performance.now();
+  while (performance.now() - touched < 350 && performance.now() - start < 2500 && document.visibilityState === 'visible')
+    await new Promise((r) => setTimeout(r, 120));
 }
 
 /** Stands in for a page the converter gave up on, until its reading takes its place. */
@@ -352,7 +369,7 @@ const modeOf = (m: Map<number, number>) => {
 async function processPage(page: PDFPageProxy, pageNo: number, ctx: DocCtx): Promise<{ blocks: LBlock[]; scanned: boolean; top?: number; end?: number }> {
   const vp1 = page.getViewport({ scale: 1 });
   const S = Math.min(3, Math.max(1.6, 1500 / vp1.width));
-  const { canvas, viewport } = await renderPage(page, S);
+  const { canvas, viewport } = await renderPage(page, S, undefined, true);
   const W = canvas.width;
   const H = canvas.height;
   await slice();

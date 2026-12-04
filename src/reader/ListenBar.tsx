@@ -10,7 +10,7 @@ import { Scrub } from './Scrub';
 import { goPage } from './paged';
 import { firstVisibleSentence, isReferenceLine, markSaying, referenceRanges, sentenceAtPoint, sentenceRaw, sentenceText, spansOf, wrapSentences } from './dom';
 import { updateSettings, useStore } from '../lib/store';
-import { isNative, mediaStart, mediaStop, mediaUpdate, onMediaAction, tap } from '../lib/native';
+import { isNative, mediaStart, mediaStop, mediaUpdate, onMediaAction, tap, watchAudioOut, type AudioOut } from '../lib/native';
 import { notifyPermission } from '../lib/reminders';
 import { askWorkFree, workFree } from '../lib/workNotice';
 import * as db from '../lib/db';
@@ -732,6 +732,25 @@ export function ListenBar({ root, scroller, startAt, onPlaying, docId, title = '
     onPlaying(false);
   }, [onPlaying]);
 
+  // where the voice is playing (as a music app shows it): headphones by name, or the phone's speaker. Headphones taken off
+  // mid-sentence pause the reading, so a book never carries on out loud in a quiet room.
+  const [out, setOut] = useState<AudioOut | null>(null);
+  const playingRef = useRef(false);
+  playingRef.current = playing;
+  useEffect(
+    () =>
+      watchAudioOut((o) =>
+        setOut((was) => {
+          if (was && was.kind !== 'speaker' && o.kind === 'speaker' && playingRef.current) {
+            pause();
+            toast(tr('Headphones disconnected · paused'));
+          }
+          return o;
+        }),
+      ),
+    [pause],
+  );
+
   // external "listen from here"
   useEffect(() => {
     if (startAt !== null && startAt !== undefined && root) {
@@ -913,7 +932,17 @@ export function ListenBar({ root, scroller, startAt, onPlaying, docId, title = '
           <i />
           <i />
         </span>
-        <span className="grow">{status}</span>
+        {!note && !busy && out && out.kind !== 'speaker' ? (
+          <span className="grow listen-out on" title={tr('Playing on')}>
+            <Icon name="ear" size={13} stroke={2.2} />
+            {out.name || (out.kind === 'wired' ? tr('Headphones') : tr('Plugged-in speaker'))}
+          </span>
+        ) : (
+          <span className="grow">
+            {status}
+            {!note && !busy && out?.kind === 'speaker' && <span className="listen-out"> · {tr('phone speaker')}</span>}
+          </span>
+        )}
         <span className="mono">{leftMin}{tr(" min left")}</span>
       </div>
       {barSlot ? createPortal(scrubEl, barSlot) : scrubEl}

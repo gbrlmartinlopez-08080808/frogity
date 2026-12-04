@@ -793,6 +793,16 @@
 .daychart-head span {
   color: var(--muted);
 }
+.daychart-head .daychart-heard {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 8px;
+}
+.tile .k svg {
+  vertical-align: -1px;
+  margin-right: 1px;
+}
 .daychart svg {
   width: 100%;
   height: auto;
@@ -2395,7 +2405,7 @@
 }
 /* settings: the theme switch first, the backup tools quietly in their own section at the end */
 .settings .sheet-body {
-  padding-top: 4px;
+  padding-top: 8px;
 }
 .settings .seg.w100 {
   margin-bottom: 6px;

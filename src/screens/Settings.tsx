@@ -123,7 +123,7 @@ export function Settings({ open, onClose }: { open: boolean; onClose: () => void
           <Icon name="bookmark" />
           <div className="grow">
             <div className="row-label">{tr("One bookmark per book")}</div>
-            <div className="row-sub">{s.oneBookmark ? tr("A new bookmark moves the old one to where you are") : tr("New bookmarks are added; the old ones stay")}</div>
+            <div className="row-sub">{s.oneBookmark ? tr("A new bookmark moves the old one here") : tr("New bookmarks are added to the old ones")}</div>
           </div>
           <Toggle on={!!s.oneBookmark} onChange={(v) => updateSettings({ oneBookmark: v })} label="One bookmark per book" />
         </div>
@@ -190,7 +190,7 @@ export function Settings({ open, onClose }: { open: boolean; onClose: () => void
           <Toggle on={s.focusListen} onChange={(v) => updateSettings({ focusListen: v })} label="Focus while listening" />
         </div>
         <div className="row">
-          <Icon name="voice" />
+          <Icon name="vibrate" />
           <div className="grow">
             <div className="row-label">{tr("Haptic Feedback")}</div>
           </div>

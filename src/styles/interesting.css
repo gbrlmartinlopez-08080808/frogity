@@ -4106,9 +4106,43 @@ button.tcard:active {
 }
 .mk-flag {
   flex: none;
-  width: 22px;
+  width: 32px;
   display: grid;
   place-items: center;
+}
+/* a company's logo: a white tile (as on a phone's home screen) in light and dark alike, its country in the corner */
+.mk-logo {
+  position: relative;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+  display: grid;
+  place-items: center;
+}
+.mk-logo img {
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  object-fit: contain;
+}
+.mk-logo b {
+  font: 650 15px/1 var(--sans);
+  color: #222;
+}
+.mk-cc {
+  position: absolute;
+  right: -4px;
+  bottom: -3px;
+  display: grid;
+  line-height: 0;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1.5px var(--surface);
+}
+.mk-cc .flag {
+  border-radius: 2px;
 }
 .mk-flag .flag {
   border-radius: 3px;

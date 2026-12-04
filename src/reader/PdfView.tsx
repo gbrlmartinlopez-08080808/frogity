@@ -1,4 +1,4 @@
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
+import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { pdfjs, renderPage, type PDFDocumentProxy } from '../lib/formats/pdf';
 
 export interface PdfViewHandle {
@@ -33,7 +33,8 @@ const previewsOf = (pdf: PDFDocumentProxy) => {
   return m;
 };
 
-export const PdfView = forwardRef<PdfViewHandle, Props>(function PdfView({ pdf, scroller, initialPage = 1, thumbs, onPage, onProgress, onTap, marks }, ref) {
+// (memo: the reader redraws often while a book is being converted in the background; the pages need not follow)
+export const PdfView = memo(forwardRef<PdfViewHandle, Props>(function PdfView({ pdf, scroller, initialPage = 1, thumbs, onPage, onProgress, onTap, marks }, ref) {
   const n = pdf.numPages;
   const [sizes, setSizes] = useState<{ w: number; h: number }[]>([]);
   const [zoom, setZoom] = useState(1);
@@ -834,7 +835,7 @@ export const PdfView = forwardRef<PdfViewHandle, Props>(function PdfView({ pdf, 
       {thumbs && <Thumbs pdf={pdf} cur={cur} onGo={(p) => pageEls.current[p - 1]?.scrollIntoView({ block: 'start' })} />}
     </>
   );
-});
+}));
 
 function markFind(tl: HTMLElement, q: string) {
   const query = q.trim().toLowerCase();

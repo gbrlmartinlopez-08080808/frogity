@@ -358,7 +358,16 @@ function toImages(pages: Record<string, RawInfo> | undefined, first?: string, to
       lead: isLead,
       src: ii.thumburl,
       full: ii.url,
-      title: p.title.replace(/^File:/, '').replace(/\.[a-z]+$/i, '').replace(/_/g, ' '),
+      // (file names carry the odd half-escaped quote: "quot;The Little Princequot;")
+      title: p.title
+        .replace(/^File:/, '')
+        .replace(/\.[a-z]+$/i, '')
+        .replace(/_/g, ' ')
+        .replace(/&?quot;/g, '"')
+        .replace(/&?(amp);/g, '&')
+        .replace(/&?#0?39;|&?apos;/g, '’')
+        .replace(/\s+/g, ' ')
+        .trim(),
       w: ii.thumbwidth ?? w,
       h: ii.thumbheight ?? h,
       credit: [artist, lic].filter(Boolean).join(' · ') || undefined,

@@ -438,7 +438,7 @@ async function pagePicture(canvas: HTMLCanvasElement, pageNo: number, extra: Par
 async function drawPage(pdf: Pdf, pageNo: number, renderPage: Render, size: number) {
   const page = await pdf.getPage(pageNo);
   const vp = page.getViewport({ scale: 1 });
-  const { canvas } = await renderPage(page, Math.max(0.6, Math.min(3.2, size / vp.width)));
+  const { canvas } = await renderPage(page, Math.max(0.6, Math.min(3.2, size / vp.width)), undefined, true);
   page.cleanup();
   return canvas;
 }

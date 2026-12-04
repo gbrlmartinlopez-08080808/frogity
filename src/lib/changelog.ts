@@ -16,6 +16,33 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    v: '8.0.6',
+    date: '2026-12-04',
+    areas: [
+      {
+        dir: 'listening',
+        items: [
+          { file: 'headphones', what: 'The Listen card shows when you are playing on headphones, with their name, and pauses if they come off.' },
+          { file: 'fold', what: 'Switching to Read folds the Listen card into the progress ball; switching back opens it out again.' },
+          { file: 'time listened', what: 'Your stats count the time you spent listening, next to the time you spent reading.' },
+        ],
+      },
+      {
+        dir: 'reading',
+        items: [
+          { file: 'time left', what: 'The corner of the bottom bar shows the minutes left; tap it for the page you are on.' },
+          { file: 'names', what: 'Characters are recognised by their full names, surnames, titles and the names the book also calls them, and are no longer mistaken for ordinary words.' },
+          { file: 'smoother', what: 'Reading while a PDF turns into Liquid no longer stutters.' },
+          { file: 'tidier', what: 'Menus no longer cover the bottom bar, the lookup card keeps its buttons in view, and the text no longer runs under the status bar.' },
+        ],
+      },
+      {
+        dir: 'world',
+        items: [{ file: 'markets', what: 'Companies show their own logo, with a small flag for their country.' }],
+      },
+    ],
+  },
+  {
     v: '8.0.5',
     date: '2026-12-03',
     areas: [

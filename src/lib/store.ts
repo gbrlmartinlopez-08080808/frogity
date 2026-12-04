@@ -9,6 +9,7 @@ interface State {
   settings: Settings;
   days: Record<string, number>; // yyyy-mm-dd -> ms read
   hours: Record<string, number[]>; // yyyy-mm-dd -> ms read in each hour of that day
+  listened: Record<string, number>; // yyyy-mm-dd -> of the time read, the ms spent listening
   freeze: FreezeState;
   /** every book finished so far (a finished book may leave the shelf; it still counts) */
   readIds: string[];
@@ -24,7 +25,7 @@ export interface FreezeState {
   pending?: string[]; // freeze days spent that the reader has not been told about yet (said the next time the app is open)
 }
 
-let state: State = { ready: false, docs: [], settings: DEFAULT_SETTINGS, days: {}, hours: {}, freeze: { used: [], bonus: 0 }, readIds: [] };
+let state: State = { ready: false, docs: [], settings: DEFAULT_SETTINGS, days: {}, hours: {}, listened: {}, freeze: { used: [], bonus: 0 }, readIds: [] };
 const listeners = new Set<() => void>();
 
 function set(patch: Partial<State>) {
@@ -47,15 +48,18 @@ export const getState = () => state;
 export const subscribe = (f: () => void) => (listeners.add(f), () => void listeners.delete(f));
 
 export async function init() {
-  const [docs, settings, dayEntries, hours, freeze, readIds] = await Promise.all([
+  const [docs, settings, dayEntries, hours, freeze, readIds, listened] = await Promise.all([
     db.all<DocMeta>('docs'),
     db.get<Settings>('kv', 'settings'),
     db.entries<number>('days'),
     db.get<Record<string, number[]>>('kv', 'hours'),
     db.get<FreezeState>('kv', 'freeze'),
     db.get<string[]>('kv', 'readIds'),
+    db.get<Record<string, number>>('kv', 'listened'),
   ]);
-  const merged: Settings = { ...DEFAULT_SETTINGS, ...settings };
+  const merged: Settings = { ...DEFAULT_SETTINGS, ...settings, ...early };
+  if (Object.keys(early).length) db.put('kv', 'settings', merged);
+  early = {};
   merged.font = migrateFontId(merged.font);
   merged.fontFaves = (merged.fontFaves ?? DEFAULT_SETTINGS.fontFaves).map(migrateFontId);
   if (!settings || (settings.v ?? 1) < 2) {
@@ -82,6 +86,7 @@ export async function init() {
     settings: merged,
     days: Object.fromEntries(dayEntries),
     hours: hours ?? {},
+    listened: listened ?? {},
     readIds: [...new Set([...(readIds ?? []), ...docs.filter((d) => d.finished).map((d) => d.id)])],
     freeze: { used: freeze?.used ?? [], paid: freeze?.paid ?? [], bonus: freeze?.bonus ?? 0, blocks: freeze?.blocks ?? 0, blockDay: freeze?.blockDay, pending: freeze?.pending ?? [] },
   });
@@ -153,9 +158,13 @@ export async function removeDoc(id: string) {
 
 
 /** Applies instantly; the disk write is debounced so dragging a slider doesn't hammer IndexedDB. */
+/** changes asked for before the saved settings were read: kept aside and laid over them once they are in */
+let early: Partial<Settings> = {};
 export function updateSettings(patch: Partial<Settings>) {
   const settings = { ...state.settings, ...patch };
   set({ settings });
+  // writing now would save the defaults over the reader's own settings
+  if (!state.ready) return (early = { ...early, ...patch }), Promise.resolve();
   return db.put('kv', 'settings', settings);
 }
 
@@ -165,7 +174,8 @@ export const dayKey = (d = new Date()) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 
-export async function addReading(ms: number, docId?: string) {
+/** Time spent with a book (reading or listening: both count for the day). `heard`: it was spent listening. */
+export async function addReading(ms: number, docId?: string, heard = false) {
   if (ms <= 0) return;
   const k = dayKey();
   const before = state.days[k] ?? 0;
@@ -175,10 +185,11 @@ export async function addReading(ms: number, docId?: string) {
   const h = new Date().getHours();
   const row = [...(state.hours[k] ?? new Array(24).fill(0))];
   row[h] += ms;
-  set({ days, hours: { ...state.hours, [k]: row } });
+  set({ days, hours: { ...state.hours, [k]: row }, ...(heard ? { listened: { ...state.listened, [k]: (state.listened[k] ?? 0) + ms } } : {}) });
   // (after the day's total is saved in memory, so the reminder planned on hearing it sees the goal met and moves to tomorrow)
   if (reached) window.dispatchEvent(new CustomEvent('quire:goal'));
   await db.put('kv', 'hours', state.hours);
+  if (heard) await db.put('kv', 'listened', state.listened);
   await db.put('days', k, days[k]);
   if (docId) {
     const d = state.docs.find((x) => x.id === docId);

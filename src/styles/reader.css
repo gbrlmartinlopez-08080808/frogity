@@ -67,6 +67,19 @@
   display: none;
 }
 
+/* the phone's own status bar (clock, battery) sits over the page: the words never run underneath it, even with the
+   controls tucked away. The page's colour under it, fading out just below. */
+.reader::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: calc(var(--safe-t) + 14px);
+  z-index: 9;
+  pointer-events: none;
+  background: linear-gradient(var(--r-bg) calc(100% - 14px), transparent);
+}
 /* top bar */
 .r-top {
   position: absolute;
@@ -163,7 +176,8 @@
   height: calc(170px + var(--safe-b));
   pointer-events: none;
   z-index: 8;
-  background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--r-bg) 92%, transparent) 72%);
+  /* solid behind the bar and the buttons (the words never show through them), soft above */
+  background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--r-bg) 94%, transparent) 50%);
   /* a plain gradient: a blur drawn over text that is scrolling costs a frame on every frame, on a phone */
   transition: opacity 0.35s;
 }

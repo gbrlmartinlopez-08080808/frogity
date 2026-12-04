@@ -14,6 +14,8 @@ type Tab = 'define' | 'origin' | 'wiki' | 'book';
 /** a name in the book: what the book has said about it so far, and (if the reader wants) Froggy's few lines */
 export interface CharacterLookup {
   info: CharInfo;
+  /** surely a name (opens first), or maybe a figure of the story ("the fox": offered after the dictionary) */
+  strong: boolean;
   summary: () => Promise<string>;
   aiOk: boolean;
   onConsent: () => void;
@@ -39,6 +41,11 @@ function InThisBook({ c }: { c: CharacterLookup }) {
       <p className="lk-book-n mono">
         {c.info.count === 1 ? tr('mentioned once so far') : `${tr('mentioned')} ${c.info.count} ${tr('times so far')}`}
       </p>
+      {!!c.info.aka.length && (
+        <p className="lk-book-aka">
+          <small className="mono">{tr('also called')}</small> {c.info.aka.join(' · ')}
+        </p>
+      )}
       {sum ? (
         <p className="lk-book-sum">{sum}</p>
       ) : state === 'busy' ? (
@@ -125,7 +132,7 @@ export function LookupCard({ word, lang = 'en', onClose, onHighlight, character 
   }, [def, wk]); // eslint-disable-line react-hooks/exhaustive-deps
   // a name in this book: what the book says about it comes first
   useEffect(() => {
-    if (character) setTab('book');
+    if (character?.strong) setTab('book');
   }, [character]);
 
   const close = () => {
@@ -163,7 +170,7 @@ export function LookupCard({ word, lang = 'en', onClose, onHighlight, character 
           {tab === 'book' && <span className="lk-sub">{tr("in this book, as far as you have read")}</span>}
         </div>
         <div className="lk-tabs">
-          {((character ? ['book', 'define', 'origin', 'wiki'] : ['define', 'origin', 'wiki']) as Tab[]).map((t) => (
+          {((character ? (character.strong ? ['book', 'define', 'origin', 'wiki'] : ['define', 'origin', 'wiki', 'book']) : ['define', 'origin', 'wiki']) as Tab[]).map((t) => (
             <button
               key={t}
               className={tab === t ? 'on' : ''}
@@ -313,6 +320,15 @@ function Gallery({ images, onOpen, onBroken }: { images: WikiImage[]; onOpen: (i
   );
 }
 
+/**
+ * Where a menu for a selection goes: above it when there is room, otherwise below it, and never over the reading bar at the
+ * bottom (or under the top bar) when the selection runs off or sits low on the page.
+ */
+function menuTop(rect: DOMRect, gap: number) {
+  const top = rect.top > 150 ? rect.top - 56 : rect.bottom + gap;
+  return Math.max(56, Math.min(window.innerHeight - 168, top));
+}
+
 export function SelectionMenu({
   rect,
   onDefine,
@@ -335,7 +351,7 @@ export function SelectionMenu({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   // above the words when there is room; otherwise below, clear of the selection handles
-  const top = rect ? (rect.top > 150 ? rect.top - 56 : Math.min(window.innerHeight - 120, rect.bottom + 46)) : 0;
+  const top = rect ? menuTop(rect, 46) : 0;
   const centre = rect ? rect.left + rect.width / 2 : 0;
   // keep the whole menu on screen, however near the edge the word is
   useLayoutEffect(() => {
@@ -378,7 +394,7 @@ export function SelectionMenu({
 /** Tapping a highlight: look it up, copy it, or take the highlight away (which also takes it out of Saved). */
 export function HighlightMenu({ rect, onDefine, onCopy, onRemove, onClose }: { rect: DOMRect | null; onDefine: () => void; onCopy: () => void; onRemove: () => void; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
-  const top = rect ? (rect.top > 150 ? rect.top - 56 : Math.min(window.innerHeight - 120, rect.bottom + 14)) : 0;
+  const top = rect ? menuTop(rect, 14) : 0;
   const centre = rect ? rect.left + rect.width / 2 : 0;
   useLayoutEffect(() => {
     const el = ref.current;

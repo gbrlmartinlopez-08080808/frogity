@@ -84,7 +84,7 @@ function Globe({ lights, view, onToggle, enter }: { lights: ReturnType<typeof li
 
 
 /** Hours of the day along the bottom, minutes read in each hour as thin bars. */
-function DayChart({ date, ms, hours, ice }: { date: Date; ms: number; hours?: number[]; ice?: boolean }) {
+function DayChart({ date, ms, hours, ice, heard = 0 }: { date: Date; ms: number; hours?: number[]; ice?: boolean; heard?: number }) {
   const max = Math.max(1, ...(hours ?? [0]));
   const peak = hours ? hours.indexOf(Math.max(...hours)) : -1;
   const W = 300;
@@ -95,7 +95,15 @@ function DayChart({ date, ms, hours, ice }: { date: Date; ms: number; hours?: nu
     <div className="daychart" aria-live="polite">
       <div className="daychart-head">
         <b className="mono">{date.toLocaleDateString(loc(), { weekday: 'short', day: 'numeric', month: 'short' })}</b>
-        <span className="mono">{ms >= 1000 ? fmtMs(ms) : ice ? '~ freeze day' : 'rest day'}</span>
+        <span className="mono">
+          {ms >= 1000 ? fmtMs(ms) : ice ? '~ freeze day' : 'rest day'}
+          {heard >= 60_000 && ms >= 1000 && (
+            <span className="daychart-heard">
+              <Icon name="ear" size={11} stroke={2.2} />
+              {fmtMs(heard)}
+            </span>
+          )}
+        </span>
       </div>
       {hours && ms >= 1000 ? (
         <>
@@ -124,6 +132,7 @@ export function StatsBubble({ open, onClose, reward, onRewardDone }: { open: boo
   const days = useStore((s) => s.days);
   const readCount = useStore((s) => s.readIds.length);
   const hours = useStore((s) => s.hours);
+  const listened = useStore((s) => s.listened);
   const frozen = useStore((s) => s.freeze);
   const fz = freezeStatus(frozen);
   const [pick, setPick] = useState<string | null>(null);
@@ -151,6 +160,10 @@ export function StatsBubble({ open, onClose, reward, onRewardDone }: { open: boo
   const geom = useRef({ h0: 0, h1: 0 });
   const info = streakInfo(days);
   const goal = settings.dailyGoal * 60_000;
+  // listening counts for the day like reading; the two are also shown apart
+  const todayKey = dayKey();
+  const heardAll = Object.values(listened).reduce((a, b) => a + b, 0);
+  const short = (ms: number) => (ms >= 3_600_000 ? `${(ms / 3_600_000).toFixed(1)}h` : `${Math.round(ms / 60000)}m`);
 
   useEffect(() => {
     if (open) {
@@ -458,14 +471,14 @@ export function StatsBubble({ open, onClose, reward, onRewardDone }: { open: boo
                   <span>{tr("min")}</span>
                   <span data-ice>~ {tr("freeze")}</span>
                 </div>
-                <DayChart date={sel.date} ms={sel.ms} hours={hours[sel.key]} ice={sel.ms < COUNT_MS && frozen.used.includes(sel.key)} />
+                <DayChart date={sel.date} ms={sel.ms} heard={listened[sel.key]} hours={hours[sel.key]} ice={sel.ms < COUNT_MS && frozen.used.includes(sel.key)} />
               </div>
               <div className="tiles">
                 <div className="tile">
                   <div className="k">{tr("longest streak")}</div>
                   <div className="v">
                     {info.longest}
-                    <small>{tr("days")}</small>
+                    <small>{info.longest === 1 ? tr("day") : tr("days")}</small>
                   </div>
                 </div>
                 <div className="tile">
@@ -473,6 +486,24 @@ export function StatsBubble({ open, onClose, reward, onRewardDone }: { open: boo
                   <div className="v">
                     <FlapCount id="stats" value={readCount} label="Books finished" />
                     <small>{docs.length ? `${finished} of ${docs.length} on the shelf` : tr("finished so far")}</small>
+                  </div>
+                </div>
+                <div className="tile">
+                  <div className="k">
+                    <Icon name="ear" size={12} stroke={2.2} /> {tr('listened')}
+                  </div>
+                  <div className="v">
+                    {short(heardAll)}
+                    <small>{(listened[todayKey] ?? 0) >= 60_000 ? `${Math.round((listened[todayKey] ?? 0) / 60000)} ${tr('min today')}` : tr('none today')}</small>
+                  </div>
+                </div>
+                <div className="tile">
+                  <div className="k">
+                    <Icon name="book" size={12} stroke={2.2} /> {tr('read')}
+                  </div>
+                  <div className="v">
+                    {short(Math.max(0, info.total - heardAll))}
+                    <small>{Math.max(0, info.today - (listened[todayKey] ?? 0)) >= 60_000 ? `${Math.round(Math.max(0, info.today - (listened[todayKey] ?? 0)) / 60000)} ${tr('min today')}` : tr('none today')}</small>
                   </div>
                 </div>
                 <div className="tile freeze" data-ready={fz.available > 0 || undefined}>

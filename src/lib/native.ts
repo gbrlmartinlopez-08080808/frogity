@@ -191,12 +191,39 @@ interface ListenPlugin {
   start(o: { title: string; subtitle: string; playing: boolean; cover?: string }): Promise<void>;
   update(o: { title?: string; subtitle?: string; playing?: boolean }): Promise<void>;
   stop(): Promise<void>;
+  output(): Promise<AudioOut>;
   addListener(event: 'action', cb: (e: { action: string }) => void): Promise<PluginListenerHandle>;
+  addListener(event: 'output', cb: (e: AudioOut) => void): Promise<PluginListenerHandle>;
+}
+/** where the sound goes: Bluetooth headphones (with their name), a wired pair, something plugged in, or the phone's speaker */
+export interface AudioOut {
+  kind: 'bluetooth' | 'wired' | 'external' | 'speaker';
+  name: string;
 }
 const Listen = registerPlugin<ListenPlugin>('Listen');
 export const mediaStart = (o: Parameters<ListenPlugin['start']>[0]) => (isNative ? Listen.start(o).catch(() => {}) : Promise.resolve());
 export const mediaUpdate = (o: Parameters<ListenPlugin['update']>[0]) => (isNative ? Listen.update(o).catch(() => {}) : Promise.resolve());
 export const mediaStop = () => (isNative ? Listen.stop().catch(() => {}) : Promise.resolve());
+/**
+ * Follows where the sound is going (headphones put on or taken off). Only the app can tell: in a browser `cb` is never called.
+ */
+export function watchAudioOut(cb: (o: AudioOut) => void): () => void {
+  if (!isNative) return () => {};
+  let h: PluginListenerHandle | null = null;
+  let gone = false;
+  Listen.output().then((o) => !gone && cb(o), () => {});
+  Listen.addListener('output', (o) => !gone && cb(o)).then(
+    (x) => {
+      if (gone) void x.remove();
+      else h = x;
+    },
+    () => {},
+  );
+  return () => {
+    gone = true;
+    h?.remove();
+  };
+}
 export async function onMediaAction(cb: (action: string) => void) {
   if (!isNative) return () => {};
   try {
