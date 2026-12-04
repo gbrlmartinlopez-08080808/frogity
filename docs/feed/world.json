@@ -1,6 +1,6 @@
 {
  "v": 4,
- "built": "2026-12-04T01:15:29.218Z",
+ "built": "2026-12-04T13:58:43.717Z",
  "note": "Curated by Frogity; elections from Wikidata, refreshed through the day. Dates can move: check the organisers for the latest.",
  "events": [
   {
@@ -1578,7 +1578,7 @@
    "k": "election",
    "t": "Spanish general election",
    "w": "Spain",
-   "a": "2026-11-29",
+   "a": "2027-05-23",
    "cc": [
     "es"
    ],
@@ -2548,21 +2548,6 @@
   },
   {
    "k": "election",
-   "t": "German presidential election",
-   "w": "Germany",
-   "a": "2027-01-30",
-   "cc": [
-    "de"
-   ],
-   "icon": {
-    "cc": "de"
-   },
-   "level": "national",
-   "wiki": "2027 German presidential election",
-   "auto": true
-  },
-  {
-   "k": "election",
    "t": "New South Wales state election",
    "w": "Australia",
    "a": "2027-01-30",
@@ -2574,6 +2559,21 @@
    },
    "level": "regional",
    "wiki": "2027 New South Wales state election",
+   "auto": true
+  },
+  {
+   "k": "election",
+   "t": "German presidential election",
+   "w": "Germany",
+   "a": "2027-01-30",
+   "cc": [
+    "de"
+   ],
+   "icon": {
+    "cc": "de"
+   },
+   "level": "national",
+   "wiki": "2027 German presidential election",
    "auto": true
   },
   {
@@ -2724,36 +2724,6 @@
    },
    "level": "regional",
    "wiki": "Valencian regional election",
-   "auto": true
-  },
-  {
-   "k": "election",
-   "t": "Madrilenian regional election",
-   "w": "Spain",
-   "a": "2027-05-23",
-   "cc": [
-    "es"
-   ],
-   "icon": {
-    "cc": "es"
-   },
-   "level": "regional",
-   "wiki": "Madrilenian regional election",
-   "auto": true
-  },
-  {
-   "k": "election",
-   "t": "Cantabrian regional election",
-   "w": "Spain",
-   "a": "2027-05-23",
-   "cc": [
-    "es"
-   ],
-   "icon": {
-    "cc": "es"
-   },
-   "level": "regional",
-   "wiki": "Cantabrian regional election",
    "auto": true
   },
   {
@@ -3344,38 +3314,6 @@
   },
   {
    "k": "election",
-   "t": "Thuringian state election",
-   "w": "Germany",
-   "a": "2029-01-01",
-   "when": "2029",
-   "cc": [
-    "de"
-   ],
-   "icon": {
-    "cc": "de"
-   },
-   "level": "regional",
-   "wiki": "2029 Thuringian state election",
-   "auto": true
-  },
-  {
-   "k": "election",
-   "t": "Brandenburg state election",
-   "w": "Germany",
-   "a": "2029-01-01",
-   "when": "2029",
-   "cc": [
-    "de"
-   ],
-   "icon": {
-    "cc": "de"
-   },
-   "level": "regional",
-   "wiki": "2029 Brandenburg state election",
-   "auto": true
-  },
-  {
-   "k": "election",
    "t": "German federal election",
    "w": "Germany",
    "a": "2029-01-01",
@@ -3408,6 +3346,22 @@
   },
   {
    "k": "election",
+   "t": "Thuringian state election",
+   "w": "Germany",
+   "a": "2029-01-01",
+   "when": "2029",
+   "cc": [
+    "de"
+   ],
+   "icon": {
+    "cc": "de"
+   },
+   "level": "regional",
+   "wiki": "2029 Thuringian state election",
+   "auto": true
+  },
+  {
+   "k": "election",
    "t": "Saxony state election",
    "w": "Germany",
    "a": "2029-01-01",
@@ -3420,6 +3374,22 @@
    },
    "level": "regional",
    "wiki": "2029 Saxony state election",
+   "auto": true
+  },
+  {
+   "k": "election",
+   "t": "Brandenburg state election",
+   "w": "Germany",
+   "a": "2029-01-01",
+   "when": "2029",
+   "cc": [
+    "de"
+   ],
+   "icon": {
+    "cc": "de"
+   },
+   "level": "regional",
+   "wiki": "2029 Brandenburg state election",
    "auto": true
   },
   {
