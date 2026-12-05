@@ -2341,3 +2341,9 @@
 /* "How to avoid this" (the natural voice could not read) */
 .how-avoid .how-list { margin: 4px 0 12px; padding-left: 18px; display: grid; gap: 7px; font-size: 14px; line-height: 1.4; }
 .how-avoid .how-list li::marker { color: var(--accent); }
+
+/* a book in a new language: what it needs */
+.newlang-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin-top: 8px; border-radius: 16px; background: var(--surface-2, var(--surface)); box-shadow: inset 0 0 0 1px var(--line); }
+.newlang-row b { display: block; font-size: 15px; }
+.newlang-row small { display: block; margin-top: 3px; font-size: 10.5px; color: var(--muted); line-height: 1.35; }
+.newlang-never { display: block; margin: 12px auto 0; background: none; border: 0; color: var(--muted); font-size: 11.5px; text-decoration: underline; text-underline-offset: 3px; }

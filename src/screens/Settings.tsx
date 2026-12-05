@@ -13,7 +13,8 @@ import { About } from './About';
 import { useLang } from '../lib/i18n';
 import { APP_VERSION, displayVersion } from '../lib/config';
 import { fontById } from '../lib/fonts';
-import { detectLang, ensureNaturalVoice } from '../lib/voices';
+import { detectLang } from '../lib/voices';
+import { PLAN_LANGS, readLangs, runPlan } from '../lib/downloads';
 import { LangChips } from '../ui/LangChips';
 import { askWorkFree, workFree } from '../lib/workNotice';
 import { DictsSheet } from './Dicts';
@@ -100,7 +101,10 @@ export function Settings({ open, onClose }: { open: boolean; onClose: () => void
               updateSettings({ lang: v });
               // the voice follows once the choice has settled, not for every language tapped on the way
               clearTimeout(voiceT.current);
-              voiceT.current = window.setTimeout(() => void ensureNaturalVoice(v, { force: true }), 900);
+              // it joins the languages kept on the phone: its dictionary and natural voice download in the background
+              voiceT.current = window.setTimeout(() => {
+                if (PLAN_LANGS.includes(v)) void updateSettings({ readLangs: [...new Set([...readLangs(), v])] }).then(() => runPlan());
+              }, 900);
             }}
           />
         </div>

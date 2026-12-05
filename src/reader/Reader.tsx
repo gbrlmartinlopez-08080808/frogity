@@ -23,6 +23,11 @@ import { HighlightMenu, LookupCard, SelectionMenu, ZoomViewer, type CharacterLoo
 import { charInfo, charSummary, findName } from './character';
 import { ListenBar } from './ListenBar';
 import { bookLang as readingLang, warmVoiceFor } from '../lib/voices';
+import { NewLangSheet } from './NewLangSheet';
+import { offerFor, type DlItem } from '../lib/downloads';
+
+/** languages already offered this session (a "Not now" is not asked again until the app is opened next) */
+const offeredLangs = new Set<string>();
 import { ContentsSheet, MoreSheet, THEMES, TypeSheet, type MoreAction } from './sheets';
 import { BinaryView, CodeView, ImageView, MediaView, SheetView } from './OtherViews';
 import { kindOf, OPEN_SAVE_EVENT, SavesIntro, savesChanged } from '../screens/Saved';
@@ -1237,6 +1242,29 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
     return () => clearTimeout(t);
   }, [flowReady, id, voicePrefs]);
 
+  // a book in a language whose dictionary (or voice) is not on the phone: offered as soon as the book opens, before any word
+  // is looked up
+  const [langOffer, setLangOffer] = useState<{ lang: string; items: DlItem[] } | null>(null);
+  useEffect(() => {
+    const root = flowRef.current;
+    if (!flowReady || !root) return;
+    let live = true;
+    const t = setTimeout(async () => {
+      const sample = Array.from(root.querySelectorAll('p'), (p) => p.textContent).slice(0, 120).join(' ');
+      if (sample.length < 400) return; // too little text to be sure of the language
+      const l = readingLang(id, () => sample).slice(0, 2);
+      if (offeredLangs.has(l)) return;
+      const o = await offerFor(l);
+      if (!live || !o) return;
+      offeredLangs.add(l);
+      setLangOffer(o);
+    }, 1200);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [flowReady, id]);
+
   // the words a lookup was opened for, so the word sheet can highlight them too
   const lookupAnchor = useRef<ReturnType<typeof anchorFromSelection>>(null);
   /** Highlights the selected words (or the words a lookup was opened for). Words already highlighted are not highlighted again; a
@@ -2273,6 +2301,7 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
           onClose();
         }}
       />
+      <NewLangSheet offer={langOffer} onClose={() => setLangOffer(null)} />
       <Sheet open={sheet === 'info'} onClose={() => setSheet(null)} title={tr("About this file")}>
         <div className="sheet-body">
           {[

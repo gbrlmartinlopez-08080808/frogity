@@ -3811,3 +3811,11 @@
 .wn-scene.grain .wn-credit {
   z-index: 2;
 }
+
+/* welcome: what to keep on the phone */
+.lang-chips.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ob-keep { display: grid; gap: 10px; text-align: left; margin-top: 6px; }
+.ob-keep .ob-lang { margin-top: 0; }
+.ob-keep .ob-remind { margin-top: 0; }
+.ob-keep .ob-remind small { overflow-wrap: anywhere; }
+.ob-keep-note { font-size: 10.5px; color: var(--muted); line-height: 1.4; padding: 0 4px; }

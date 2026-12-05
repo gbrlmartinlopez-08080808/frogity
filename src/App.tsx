@@ -248,12 +248,13 @@ export default function App() {
     };
   }, []);
 
-  // the offline dictionaries for English and the reader's language: once, quietly, a little after start
+  // what the reader chose to keep on the phone (dictionaries, natural voices): fetched quietly once the welcome is done, and
+  // again on each start for anything an interrupted download left out
   useEffect(() => {
-    if (!ready) return;
-    const t = window.setTimeout(() => void import('./lib/dicts').then((d) => d.ensureBasePacks()), 8000);
+    if (!ready || !onboarded) return;
+    const t = window.setTimeout(() => void import('./lib/downloads').then((d) => d.runPlan()), 4000);
     return () => clearTimeout(t);
-  }, [ready]);
+  }, [ready, onboarded]);
 
   // plan the evening reminder again whenever things change
   useEffect(() => {

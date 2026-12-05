@@ -124,6 +124,12 @@ export interface Settings {
   oneBookmark?: boolean;
   /** the voice chosen for each reading language ('en' → 'neural:en_US-…', a phone voice id, or 'phone' for the phone's default) */
   voiceByLang?: Record<string, string>;
+  /** the languages the reader reads in (asked once, in the welcome): their dictionaries and voices are kept on the phone */
+  readLangs?: string[];
+  /** download the offline dictionaries for those languages (default yes) */
+  dlDicts?: boolean;
+  /** download a natural voice for each of them that has one (default yes) */
+  dlVoices?: boolean;
   /** show a Liquid view as flipping pages instead of one long scroll */
   pageFlip?: boolean;
   /** the first full week of reading has been reached: the gradient app icon is unlocked */

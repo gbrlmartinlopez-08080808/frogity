@@ -255,17 +255,6 @@ export function packsForBook(lang: string): string[] {
 
 export const LANG_NAME: Record<string, string> = { en: 'English', es: 'Español', fr: 'Français', de: 'Deutsch', it: 'Italiano', pt: 'Português' };
 
-/** Once: English and the reader's language download quietly in the background (they are small; a reader can remove them in Settings). */
-export async function ensureBasePacks() {
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
-  const ins = await installedPacks();
-  const declined = (await db.get<string[]>('kv', 'dict:removed').catch(() => undefined)) ?? [];
-  const idx = await packIndex();
-  for (const id of basePacks()) {
-    if (ins[id] || declined.includes(id) || !idx.some((p) => p.id === id)) continue;
-    await installPack(id).catch(() => {});
-  }
-}
 /** Removing a pack by hand means "don't download it again by yourself". */
 export async function forgetPack(id: string) {
   await removePack(id);

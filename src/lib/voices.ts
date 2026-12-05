@@ -32,56 +32,6 @@ export function naturalVoiceFor(lang: string): NeuralVoice | undefined {
   return recommendedFor(lang);
 }
 
-let busy = false;
-/** a language asked for while another voice was downloading: it is fetched right after (never silently dropped) */
-let next: { lang: string; opts: { force?: boolean } } | null = null;
-/**
- * Downloads the natural voice for the language (if it isn't on the phone) and makes it the default, unless the reader
- * already chose a voice. Shows up as background work, with its progress. Safe to call again.
- */
-export async function ensureNaturalVoice(lang = getState().settings.lang || detectLang(), opts: { force?: boolean } = {}): Promise<void> {
-  if (!neuralSupported()) return;
-  if (busy) {
-    next = { lang, opts };
-    return;
-  }
-  const v = naturalVoiceFor(lang);
-  if (!v) return;
-  const conn = (navigator as unknown as { connection?: { saveData?: boolean } }).connection;
-  if (conn?.saveData && !opts.force) return; // the phone is asked to save data: leave it to the reader
-  busy = true;
-  const jobId = 'voice';
-  try {
-    await db.put('kv', 'voice:auto', 'pending');
-    // the voice for the reading language first (it becomes the default), then a general English one for the books in English
-    const wanted = [v, ...(lang !== 'en' && lang !== 'other' ? [naturalVoiceFor('en')] : [])].filter((x): x is NeuralVoice => !!x);
-    for (const w of wanted) {
-      if ((await neuralStored()).includes(w.id)) continue;
-      reportJob(jobId, `Reading voice · ${w.label}`, 'voice', 0, 100);
-      await neuralDownload(w.id, (f) => reportJob(jobId, `Reading voice · ${w.label}`, 'voice', Math.round(f * 100), 100));
-      if (w === v) {
-        if (!getState().settings.voiceByLang?.[lang]) await setVoicePref(lang, NEURAL_PREFIX + v.id, false);
-        const cur = getState().settings.ttsVoice;
-        // make it the default unless the reader picked something else on purpose
-        if (!cur || (isNeural(cur) && !NEURAL_VOICES.find((x) => NEURAL_PREFIX + x.id === cur)?.lang.startsWith(lang))) await updateSettings({ ttsVoice: NEURAL_PREFIX + v.id });
-        window.dispatchEvent(new CustomEvent('frogity:voice', { detail: { id: v.id } }));
-      }
-    }
-    const cur = getState().settings.ttsVoice;
-    if (!cur) await updateSettings({ ttsVoice: NEURAL_PREFIX + v.id });
-    await db.put('kv', 'voice:auto', 'done');
-  } catch (e) {
-    console.warn('voice download failed', e);
-    await db.put('kv', 'voice:auto', 'failed');
-  } finally {
-    reportJob(jobId, '', 'voice', 1, 1, true);
-    busy = false;
-    const n = next;
-    next = null;
-    if (n && n.lang !== lang) void ensureNaturalVoice(n.lang, n.opts);
-  }
-}
-
 export const LANG_CODES: Record<string, string> = { en: 'en-US', es: 'es-ES', fr: 'fr-FR', de: 'de-DE', it: 'it-IT', pt: 'pt-PT' };
 
 /** The language a book is read in: the one set for it in Listen, otherwise the one its text is written in. */

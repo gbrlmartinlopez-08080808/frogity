@@ -14,6 +14,7 @@ import type { AgeBand } from '../lib/types';
 import { isNative, tap } from '../lib/native';
 import { notifyPermission, refreshReminder } from '../lib/reminders';
 import type { PixelName } from '../lib/pixels';
+import { PLAN_LANGS, langLabel, planItems, setPlan, totalMb, type DlItem } from '../lib/downloads';
 
 export type Finish = 'add' | 'guide' | 'none';
 
@@ -267,6 +268,65 @@ function ReadyStage() {
   );
 }
 
+// ------------------------------------------------------------------ what to keep on the phone
+/**
+ * The languages read in, and whether their dictionaries and natural voices download. Everything is listed with its size, so the
+ * reader knows what the phone is asked for, once.
+ */
+function KeepPanel({ value, onChange }: { value: { langs: string[]; dicts: boolean; voices: boolean }; onChange: (v: { langs: string[]; dicts: boolean; voices: boolean }) => void }) {
+  const [items, setItems] = useState<DlItem[]>([]);
+  useEffect(() => {
+    let live = true;
+    void planItems(value.langs, { dicts: true, voices: true }).then((x) => live && setItems(x));
+    return () => {
+      live = false;
+    };
+  }, [value.langs.join()]); // eslint-disable-line react-hooks/exhaustive-deps
+  const dicts = items.filter((x) => x.kind === 'dict');
+  const voices = items.filter((x) => x.kind === 'voice');
+  const flip = (l: string) => {
+    tap('select');
+    const has = value.langs.includes(l);
+    if (has && value.langs.length === 1) return;
+    onChange({ ...value, langs: has ? value.langs.filter((x) => x !== l) : [...value.langs, l] });
+  };
+  return (
+    <div className="ob-keep">
+      <div className="ob-lang">
+        <span className="mono">{tr('I read in')}</span>
+        <div className="lang-chips three" role="group" aria-label={tr('Languages you read in')}>
+          {PLAN_LANGS.map((l) => (
+            <button key={l} type="button" aria-pressed={value.langs.includes(l)} className={value.langs.includes(l) ? 'on' : ''} onClick={() => flip(l)}>
+              {langLabel(l)}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="ob-remind">
+        <div className="grow">
+          <b>{tr('Dictionaries')}</b>
+          <small className="mono">
+            {dicts.length ? `${dicts.map((d) => d.label).join(' · ')} · ${totalMb(dicts)} MB` : tr('meanings and translations, offline')}
+          </small>
+        </div>
+        <Toggle on={value.dicts} label="Dictionaries" onChange={(v) => onChange({ ...value, dicts: v })} />
+      </div>
+      {voices.length > 0 && (
+        <div className="ob-remind">
+          <div className="grow">
+            <b>{tr('Natural voices')}</b>
+            <small className="mono">
+              {value.voices ? `${voices.map((v) => `${v.label} (${langLabel(v.lang)})`).join(' · ')} · ${totalMb(voices)} MB · ${tr('on Wi-Fi')}` : tr('off · the phone’s own voice reads')}
+            </small>
+          </div>
+          <Toggle on={value.voices} label="Natural voices" onChange={(v) => onChange({ ...value, voices: v })} />
+        </div>
+      )}
+      <small className="mono ob-keep-note">{tr('A book in another language offers its own when you open it. Voices can be changed in Listen or Settings.')}</small>
+    </div>
+  );
+}
+
 // ------------------------------------------------------------------ steps
 interface StepDef {
   id: string;
@@ -291,10 +351,11 @@ const STEPS: StepDef[] = [
     body: (_n, goal) => `${goal} minutes a day is about ${Math.round((goal * 365) / 60)} hours a year — a few very good books.`,
     cta: 'Set my goal',
   },
+  { id: 'keep', title: () => 'What to keep on this phone.', body: () => 'Pick the languages you read in. Their dictionaries and natural voices download once, in the background, and then work offline.', cta: 'Keep these' },
   { id: 'ready', title: (n) => (n ? `${n}, day one starts now.` : 'Day one starts now.'), body: () => 'Your first light is blinking. Pick a book, or begin with the short guide. Everything stays on your phone.', cta: '' },
 ];
 
-const GLOW: [string, string][] = [['#1b3cff', '#e8cf9a'], ['#e8cf9a', '#ff9bb0'], ['#7a4cff', '#e8cf9a'], ['#1fa2e8', '#ffd23f'], ['#1b3cff', '#7de0c0'], ['#ff7a3c', '#ffd23f'], ['#ffd23f', '#1b3cff'], ['#7a4cff', '#1fa2e8'], ['#ffc93c', '#ff7a3c'], ['#1b3cff', '#ffd23f'], ['#ffd23f', '#1b3cff']];
+const GLOW: [string, string][] = [['#1b3cff', '#e8cf9a'], ['#e8cf9a', '#ff9bb0'], ['#7a4cff', '#e8cf9a'], ['#1fa2e8', '#ffd23f'], ['#1b3cff', '#7de0c0'], ['#ff7a3c', '#ffd23f'], ['#ffd23f', '#1b3cff'], ['#7a4cff', '#1fa2e8'], ['#ffc93c', '#ff7a3c'], ['#1b3cff', '#ffd23f'], ['#7de0c0', '#1b3cff'], ['#ffd23f', '#1b3cff']];
 
 export function Onboarding({ onDone }: { onDone: (f: Finish) => void }) {
   const settings = useStore((s) => s.settings);
@@ -306,7 +367,10 @@ export function Onboarding({ onDone }: { onDone: (f: Finish) => void }) {
   const [i, setI] = useState(0);
   const [dir, setDir] = useState(1);
   const [draft, setDraft] = useState(displayName(settings.name));
+  const [keep, setKeep] = useState({ langs: settings.readLangs ?? [], dicts: settings.dlDicts !== false, voices: settings.dlVoices !== false });
   const step = STEPS[i];
+  // until the reader picks, the plan is their reading language and English
+  const keepLangs = keep.langs.length ? keep.langs : [...new Set([lang, 'en'])].filter((l) => PLAN_LANGS.includes(l));
   const name = displayName(draft || settings.name);
   const scroller = useRef<HTMLDivElement>(null);
   // Each step is centred in the screen's height *without* the keyboard: when the keyboard opens or closes (tapping the
@@ -329,6 +393,7 @@ export function Onboarding({ onDone }: { onDone: (f: Finish) => void }) {
     if (n === i) return;
     tap('select');
     if (step.id === 'name') updateSettings({ name: draft.trim() || 'reader' });
+    if (step.id === 'keep' && d > 0) void setPlan(keepLangs, keep);
     setDir(d);
     setI(n);
     scroller.current?.scrollTo(0, 0);
@@ -354,6 +419,8 @@ export function Onboarding({ onDone }: { onDone: (f: Finish) => void }) {
         return <AskStage />;
       case 'streak':
         return <StreakStage name={name} />;
+      case 'keep':
+        return null;
       case 'goal':
         return <GlobeStage n={Math.max(3, Math.round(settings.dailyGoal / 5))} />;
       default:
@@ -379,7 +446,7 @@ export function Onboarding({ onDone }: { onDone: (f: Finish) => void }) {
 
       <div className="ob-scroll" ref={scroller}>
         <div className="ob-page" key={step.id} data-dir={dir}>
-          <div className="ob-stage">{stage}</div>
+          {stage && <div className="ob-stage">{stage}</div>}
           {step.id === 'hello' && <img className="ob-mark" src="./mark.png" alt="" width={56} height={56} />}
           <h1>{step.title(name)}</h1>
           <p className="ob-body">{step.body(name, settings.dailyGoal)}</p>
@@ -415,6 +482,7 @@ export function Onboarding({ onDone }: { onDone: (f: Finish) => void }) {
               <small className="mono">{tr("optional · stays on this phone")}</small>
             </div>
           )}
+          {step.id === 'keep' && <KeepPanel value={{ ...keep, langs: keepLangs }} onChange={setKeep} />}
           {step.id === 'goal' && (
             <div className="ob-ruler">
               <Ruler value={settings.dailyGoal} min={5} max={120} step={5} onChange={(v) => updateSettings({ dailyGoal: v })} format={(v) => `${v} min`} label="Daily goal" />
