@@ -2027,3 +2027,12 @@
   padding-left: 10px;
   border-left: 2px solid rgba(127, 127, 127, 0.35);
 }
+
+/* selection: grow to the sentence or paragraphs, and save */
+.selmenu.has-grow { flex-wrap: wrap; justify-content: center; overflow: visible; width: min(340px, calc(100vw - 16px)); white-space: normal; }
+.selmenu .sm-grow { flex: 1 0 100%; display: flex; align-items: center; gap: 4px; padding: 2px 2px 4px; margin-bottom: 2px; border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
+.selmenu .sm-grow .sm-count { flex: 1; font-size: 11px; opacity: 0.6; padding-left: 8px; white-space: nowrap; }
+.selmenu .sm-grow button { width: auto; flex: 0 0 auto; height: 34px; padding: 0 11px; display: flex; gap: 5px; align-items: center; font-size: 13.5px; border-radius: 999px; background: rgba(255, 255, 255, 0.09); }
+.selmenu .sm-grow button::before { display: none; }
+.selmenu button.sm-save { width: auto; display: flex; align-items: center; gap: 6px; padding: 0 13px 0 10px; color: #ffd23f; }
+.selmenu button.sm-save span { font-size: 14px; color: #f2f1ed; }

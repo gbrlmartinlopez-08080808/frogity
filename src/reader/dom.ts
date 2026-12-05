@@ -224,6 +224,7 @@ function wrapRange(range: Range, cls: string, data?: Record<string, string>): HT
     if (t === range.startContainer) s = range.startOffset;
     if (t === range.endContainer) e = range.endOffset;
     if (s >= e) continue;
+    if (!t.data.trim() && !t.parentElement?.closest(BLOCKS)) continue; // the space between two paragraphs: nothing to mark
     if (e < node.data.length) node.splitText(e);
     if (s > 0) node = node.splitText(s);
     const m = document.createElement('mark');
@@ -416,3 +417,94 @@ export function referenceRanges(root: HTMLElement, total: number): [number, numb
   return out;
 }
 export const isReferenceLine = (t: string) => t.length < 400 && REF_LINE.some((re) => re.test(t));
+
+// ------------------------------------------------------------------ growing a selection (word → sentence → paragraphs)
+const leafBlocks = (root: HTMLElement) => Array.from(root.querySelectorAll<HTMLElement>(BLOCKS)).filter((b) => !b.querySelector(BLOCKS) || b.tagName === 'LI');
+const blockIn = (root: HTMLElement, n: Node | null) => {
+  const el = (n instanceof HTMLElement ? n : n?.parentElement)?.closest<HTMLElement>(BLOCKS);
+  return el && root.contains(el) ? el : null;
+};
+/** characters from the start of `el` to a point in it */
+const offsetIn = (el: HTMLElement, node: Node, off: number) => {
+  const r = document.createRange();
+  r.setStart(el, 0);
+  r.setEnd(node, off);
+  return r.toString().length;
+};
+/** the text node and offset `pos` characters into `el` */
+const pointIn = (el: HTMLElement, pos: number): [Node, number] => {
+  const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  let last: Text | null = null;
+  for (let t = w.nextNode() as Text | null; t; t = w.nextNode() as Text | null) {
+    if (pos <= t.data.length) return [t, pos];
+    pos -= t.data.length;
+    last = t;
+  }
+  return last ? [last, last.data.length] : [el, el.childNodes.length];
+};
+
+/**
+ * Makes the selection a whole sentence or whole paragraphs, so a passage is picked in one tap instead of by dragging handles
+ * across the page. Tapped again, it takes in the next sentence (or paragraph). Returns false when it cannot (not in the text).
+ */
+export function growSelection(root: HTMLElement, to: 'sentence' | 'paragraph', lang = 'en'): boolean {
+  const sel = window.getSelection();
+  if (!sel?.rangeCount) return false;
+  const r = sel.getRangeAt(0);
+  const a = blockIn(root, r.startContainer);
+  const b = blockIn(root, r.endContainer) ?? a;
+  if (!a || !b) return false;
+  const blocks = leafBlocks(root);
+  const s0 = offsetIn(a, r.startContainer, r.startOffset);
+  const e0 = offsetIn(b, r.endContainer, r.endOffset);
+  const bText = b.textContent ?? '';
+  let startEl = a;
+  let endEl = b;
+  let s = s0;
+  let e = e0;
+  if (to === 'paragraph') {
+    s = 0;
+    e = bText.length;
+    // already whole paragraphs: take in the next one
+    if (s0 === 0 && e0 >= bText.trimEnd().length) {
+      const next = blocks[blocks.indexOf(b) + 1];
+      if (next) {
+        endEl = next;
+        e = (next.textContent ?? '').length;
+      }
+    }
+  } else {
+    const aText = a.textContent ?? '';
+    const sa = sentences(aText, lang);
+    const sb = b === a ? sa : sentences(bText, lang);
+    const first = sa.find((x) => s0 >= x.start && s0 < x.start + x.text.length) ?? sa[0];
+    const lastIdx = Math.max(0, sb.findIndex((x) => e0 > x.start && e0 <= x.start + x.text.length));
+    let last = sb[lastIdx] ?? sb[sb.length - 1];
+    if (!first || !last) return false;
+    s = first.start + (first.text.length - first.text.trimStart().length);
+    let end = last.start + last.text.trimEnd().length;
+    // already whole sentences: the next sentence too (in the next paragraph when this one is done)
+    if (s0 <= s && e0 >= end) {
+      if (sb[lastIdx + 1]) {
+        last = sb[lastIdx + 1];
+        end = last.start + last.text.trimEnd().length;
+      } else {
+        const next = blocks[blocks.indexOf(b) + 1];
+        const nx = next ? sentences(next.textContent ?? '', lang)[0] : undefined;
+        if (next && nx) {
+          endEl = next;
+          end = nx.start + nx.text.trimEnd().length;
+        }
+      }
+    }
+    e = end;
+  }
+  const out = document.createRange();
+  const [sn, so] = pointIn(startEl, s);
+  const [en, eo] = pointIn(endEl, e);
+  out.setStart(sn, so);
+  out.setEnd(en, eo);
+  sel.removeAllRanges();
+  sel.addRange(out);
+  return true;
+}

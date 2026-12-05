@@ -31,7 +31,7 @@ const offeredLangs = new Set<string>();
 import { ContentsSheet, MoreSheet, THEMES, TypeSheet, type MoreAction } from './sheets';
 import { BinaryView, CodeView, ImageView, MediaView, SheetView } from './OtherViews';
 import { kindOf, OPEN_SAVE_EVENT, SavesIntro, savesChanged } from '../screens/Saved';
-import { anchorFromSelection, applyHighlights, clearMarks, findAll, locateHighlights, selectionSpan, spanText, wordAt, wrapSentences } from './dom';
+import { anchorFromSelection, applyHighlights, growSelection, clearMarks, findAll, locateHighlights, selectionSpan, spanText, wordAt, wrapSentences } from './dom';
 import { AskSheet } from './Ask';
 import { EndNote, useEndPull } from './EndPull';
 import { escapeHtml } from '../lib/sanitize';
@@ -154,6 +154,7 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
   };
   const getDocTextRef = useRef<() => Promise<string>>(async () => '');
   const [selRect, setSelRect] = useState<DOMRect | null>(null);
+  const [selWords, setSelWords] = useState(0);
   const [zoom, setZoom] = useState<{ src: string; mask: boolean; ratio: number } | null>(null);
   const [toc, setToc] = useState<TocEntry[]>([]);
   /** the little figure at the bottom left: the time left (as it opens), or the page you are on */
@@ -928,6 +929,7 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
       const span = root && highlightsRef.current.length ? selectionSpan(root, sel) : null;
       const inHl = span ? locateHighlights(root!, highlightsRef.current).find((p) => p.s <= span.s && p.e >= span.e) : undefined;
       setSelHl(inHl?.id ?? null);
+      setSelWords(sel.toString().trim().split(/\s+/).filter(Boolean).length);
       setSelRect((old) => (old && Math.abs(old.top - b.top) < 1 && Math.abs(old.left - b.left) < 1 && Math.abs(old.width - b.width) < 1 ? old : b));
     };
     // wait for the selection (and its drag handles) to settle before showing the menu
@@ -2196,6 +2198,15 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
       />
       <SelectionMenu
         rect={selRect}
+        words={selWords}
+        onGrow={
+          liquid && flowRef.current
+            ? (to) => {
+                tap('select');
+                growSelection(flowRef.current!, to, (flowRef.current!.dataset.lang ?? 'en').slice(0, 2));
+              }
+            : undefined
+        }
         onDefine={() => {
           const w = selectionText().split(/\s+/).slice(0, 5).join(' ');
           const sel = window.getSelection();

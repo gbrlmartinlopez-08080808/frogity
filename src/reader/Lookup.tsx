@@ -324,9 +324,9 @@ function Gallery({ images, onOpen, onBroken }: { images: WikiImage[]; onOpen: (i
  * Where a menu for a selection goes: above it when there is room, otherwise below it, and never over the reading bar at the
  * bottom (or under the top bar) when the selection runs off or sits low on the page.
  */
-function menuTop(rect: DOMRect, gap: number) {
-  const top = rect.top > 150 ? rect.top - 56 : rect.bottom + gap;
-  return Math.max(56, Math.min(window.innerHeight - 168, top));
+function menuTop(rect: DOMRect, gap: number, h = 56) {
+  const top = rect.top > 94 + h ? rect.top - h : rect.bottom + gap;
+  return Math.max(56, Math.min(window.innerHeight - 112 - h, top));
 }
 
 export function SelectionMenu({
@@ -337,9 +337,15 @@ export function SelectionMenu({
   onAsk,
   onCopy,
   onShare,
+  onGrow,
+  words = 0,
   highlighted = false,
 }: {
   rect: DOMRect | null;
+  /** make the selection the whole sentence, or whole paragraphs (again: the next one too) */
+  onGrow?: (to: 'sentence' | 'paragraph') => void;
+  /** how many words are selected */
+  words?: number;
   onDefine: () => void;
   onHighlight?: () => void;
   /** the words are highlighted already: the button takes the highlight away */
@@ -351,7 +357,7 @@ export function SelectionMenu({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   // above the words when there is room; otherwise below, clear of the selection handles
-  const top = rect ? menuTop(rect, 46) : 0;
+  const top = rect ? menuTop(rect, 46, onGrow ? 104 : 56) : 0;
   const centre = rect ? rect.left + rect.width / 2 : 0;
   // keep the whole menu on screen, however near the edge the word is
   useLayoutEffect(() => {
@@ -362,12 +368,28 @@ export function SelectionMenu({
   }, [rect, centre]);
   if (!rect) return null;
   return createPortal(
-    <div ref={ref} className="selmenu" style={{ top, left: centre }} onMouseDown={(e) => e.preventDefault()} onTouchStart={(e) => e.stopPropagation()}>
+    <div ref={ref} className={`selmenu${onGrow ? ' has-grow' : ''}`} style={{ top, left: centre }} onMouseDown={(e) => e.preventDefault()} onTouchStart={(e) => e.stopPropagation()}>
+      {onGrow && (
+        <div className="sm-grow" role="group" aria-label={tr('Select more')}>
+          <span className="mono sm-count">
+            {words} {tr(words === 1 ? 'word' : 'words')}
+          </span>
+          <button onClick={() => onGrow('sentence')}>
+            <Icon name="plus" size={13} stroke={2.4} />
+            {tr('Sentence')}
+          </button>
+          <button onClick={() => onGrow('paragraph')}>
+            <Icon name="plus" size={13} stroke={2.4} />
+            {tr('Paragraph')}
+          </button>
+        </div>
+      )}
       {/* "Define" stays a word (no icon says it as clearly); the rest are icons that read at a glance */}
-      <button className="sm-word" onClick={onDefine}>{tr("Define")}</button>
+      {words <= 6 && <button className="sm-word" onClick={onDefine}>{tr("Define")}</button>}
       {onHighlight && (
-        <button className={`sm-hl${highlighted ? ' on' : ''}`} onClick={onHighlight} aria-label={tr(highlighted ? 'Remove highlight' : 'Highlight and save')} title={tr(highlighted ? 'Remove highlight' : 'Highlight and save')}>
+        <button className={`sm-hl sm-save${highlighted ? ' on' : ''}`} onClick={onHighlight} aria-label={tr(highlighted ? 'Remove highlight' : 'Highlight and save')} title={tr(highlighted ? 'Remove highlight' : 'Highlight and save')}>
           <SaveMarkIcon off={highlighted} />
+          <span>{tr(highlighted ? 'Saved' : 'Save')}</span>
         </button>
       )}
       {onListen && (
