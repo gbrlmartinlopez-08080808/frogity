@@ -495,7 +495,7 @@ test('the first book in a language asks for its voice once; the choice holds for
   const box = await page.locator('.listen-ctrl .big').boundingBox();
   expect(box!.width).toBeGreaterThan(box!.height);
   expect(box!.height).toBeLessThan(50);
-  await page.getByRole('button', { name: /The phone’s own voice/ }).click();
+  await page.getByRole('button', { name: /^Automatic/ }).click();
   await page.waitForTimeout(600);
   expect(await page.evaluate(async () => (await import('/src/lib/store.ts')).getState().settings.voiceByLang)).toEqual({ es: 'phone' });
   await page.keyboard.press('Escape');
@@ -513,7 +513,7 @@ test('the first book in a language asks for its voice once; the choice holds for
   await expect(page.getByText('Voice for each language').last()).toBeVisible();
   await page.getByRole('radio', { name: 'Français' }).click();
   await expect(page.getByRole('button', { name: /^Siwis/ }).first()).toBeVisible();
-  await page.getByRole('button', { name: /The phone’s own voice/ }).click();
+  await page.getByRole('button', { name: /^Automatic/ }).click();
   await page.waitForTimeout(400);
   expect(await page.evaluate(async () => (await import('/src/lib/store.ts')).getState().settings.voiceByLang)).toEqual({ es: 'phone', fr: 'phone' });
   await noCrash(page);
