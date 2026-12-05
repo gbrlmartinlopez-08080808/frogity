@@ -115,6 +115,13 @@ export async function setPlan(langs: string[], o: { dicts: boolean; voices: bool
   const byLang = { ...s.voiceByLang };
   // no natural voices: the phone's own voice reads those languages, and that is the choice (not asked again)
   if (!o.voices) for (const l of langs) if (hasVoices(l) && !byLang[l]) byLang[l] = 'phone';
+  // natural voices: the recommended one reads each language from now on (until it is on the phone, the phone's voice stands in,
+  // and says so); a voice can be changed in Listen or Settings
+  else
+    for (const l of langs) {
+      const v = hasVoices(l) && !byLang[l] ? naturalVoiceFor(l) : undefined;
+      if (v) byLang[l] = NEURAL_PREFIX + v.id;
+    }
   await updateSettings({ readLangs: langs, dlDicts: o.dicts, dlVoices: o.voices, voiceByLang: byLang });
 }
 

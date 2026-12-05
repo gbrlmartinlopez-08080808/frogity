@@ -16,6 +16,42 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    v: '8.0.7',
+    date: '2026-12-05',
+    areas: [
+      {
+        dir: 'listening',
+        items: [
+          { file: 'whole sentences', what: 'Listening no longer cuts sentences in half, skips the end of a paragraph or reads a paragraph twice.' },
+          { file: 'steady voice', what: 'Natural voices keep an even tone: they are given whole sentences, never pieces of one.' },
+          { file: 'pauses', what: 'The pause between paragraphs follows the book: short around a line of dialogue, longer after narration and headings.' },
+          { file: 'your voice', what: 'English, Spanish and French each have natural voices and this phone’s own voices to choose from, with a sample of each. The one you pick stays.' },
+          { file: 'backup', what: 'If a natural voice cannot start, the phone’s voice reads, with a small notice and “How to avoid this”. The natural voice is tried again next time you open the book.' },
+        ],
+      },
+      {
+        dir: 'downloads',
+        items: [
+          { file: 'once', what: 'The welcome asks which languages you read in; their dictionaries and natural voices download in the background, with their sizes shown first.' },
+          { file: 'new language', what: 'A book in a new language offers its dictionary and voice as soon as it opens.' },
+        ],
+      },
+      {
+        dir: 'reading',
+        items: [
+          { file: 'selecting', what: 'After selecting a word, one tap takes in the whole sentence or paragraph, and again the next one; Save keeps it.' },
+          { file: 'characters', what: 'The ⋯ menu lists the book’s characters so far, with what they are like, their other names and who they are with.' },
+          { file: 'name colours', what: 'Give any character’s name, or all of them, its own colour in the text.' },
+          { file: 'quotes', what: 'The quotes in a character’s card are a little larger.' },
+        ],
+      },
+      {
+        dir: 'saved',
+        items: [{ file: 'book pages', what: 'Each book has a page with its saves and its characters, from Saved or from the book’s ⋯ menu.' }],
+      },
+    ],
+  },
+  {
     v: '8.0.6',
     date: '2026-12-04',
     areas: [
