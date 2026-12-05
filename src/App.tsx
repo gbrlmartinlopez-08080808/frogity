@@ -87,6 +87,7 @@ export default function App() {
   }, [tour, tourWait]);
   const [settings, setSettings] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [savedAt, setSavedAt] = useState<{ docId: string; tab: 'saves' | 'chars' } | null>(null);
   const [convert, setConvert] = useState<{ doc: DocMeta; root?: HTMLElement | null } | null>(null);
   const [scanFiles, setScanFiles] = useState<File[] | null>(null);
   const [aboutOpen, setAboutOpen] = useState(false);
@@ -228,7 +229,11 @@ export default function App() {
 
   // Saved: from a highlight's notice, Home, Settings; and from a card back into its book
   useEffect(() => {
-    const show = () => setSaved(true);
+    const show = (e: Event) => {
+      const d = (e as CustomEvent<{ docId?: string; tab?: 'saves' | 'chars' } | undefined>).detail;
+      setSavedAt(d?.docId ? { docId: d.docId, tab: d.tab ?? 'saves' } : null);
+      setSaved(true);
+    };
     const go = (e: Event) => {
       const d = (e as CustomEvent<{ docId: string; id: string }>).detail;
       if (!d) return;
@@ -535,7 +540,7 @@ export default function App() {
       <StatsBubble open={stats} onClose={() => (setStats(false), setReward(null))} reward={reward} onRewardDone={() => {}} />
       {openDoc && <Reader key={openDoc.id} doc={openDoc} onClose={() => setOpenId(null)} onConvert={(doc, root) => setConvert({ doc, root })} onOpenDoc={setOpenId} />}
       {settings && <Settings open={settings} onClose={() => setSettings(false)} />}
-      <Saved open={saved} onClose={() => setSaved(false)} />
+      <Saved open={saved} at={savedAt} onClose={() => setSaved(false)} />
       {aboutOpen && <About open={aboutOpen} onClose={() => setAboutOpen(false)} />}
       {tour && <Tour onDone={() => (setTour(false), db.put('kv', 'tour', 'done'))} />}
       {tourWait && !tour && idle && <div className="tour-wait" aria-hidden onPointerDown={(e) => e.preventDefault()} onClick={(e) => e.stopPropagation()} />}

@@ -157,19 +157,27 @@ export function findName(text: string, sel: string): NameRef | null {
 /** Kept for the tests and callers that only need a yes or no. */
 export const isName = (text: string, word: string) => !!findName(text, word);
 
-/** the sentence around a place in the text */
+/** the sentence around a place in the text (a full stop after "Mr", "Mrs", "St" or an initial does not end it) */
 function sentenceAt(text: string, i: number) {
-  let a = Math.max(0, text.lastIndexOf('\n', i));
-  for (const m of ['. ', '! ', '? ', '” ']) {
-    const k = text.lastIndexOf(m, i);
-    if (k + 2 > a && k >= 0) a = k + 2;
+  const abbrev = (k: number) => {
+    const w = text.slice(Math.max(0, k - 12), k).match(/([\p{L}]+)$/u)?.[1] ?? '';
+    return TITLES.has(w.toLowerCase()) || /^\p{Lu}$/u.test(w);
+  };
+  let a = Math.max(0, text.lastIndexOf('\n', i) + 1);
+  for (const re of [/[.!?…]["”’»]?\s/gu]) {
+    re.lastIndex = a;
+    for (let m = re.exec(text); m && m.index < i; m = re.exec(text)) if (!(m[0][0] === '.' && abbrev(m.index))) a = m.index + m[0].length;
   }
-  let b = text.length;
-  for (const m of ['. ', '! ', '? ', '\n']) {
-    const k = text.indexOf(m, i);
-    if (k >= 0 && k + 1 < b) b = k + 1;
+  let b = text.indexOf('\n', i);
+  if (b < 0) b = text.length;
+  const re = /[.!?…]["”’»]?(?=\s|$)/gu;
+  re.lastIndex = i;
+  for (let m = re.exec(text); m && m.index < b; m = re.exec(text)) {
+    if (m[0][0] === '.' && abbrev(m.index)) continue;
+    b = m.index + m[0].length;
+    break;
   }
-  const s = text.slice(a, b).replace(/\s+/g, ' ').trim();
+  const s = text.slice(a, b).replace(/\u00ad/g, '').replace(/\s+/g, ' ').trim();
   return s.length > 260 ? s.slice(0, 257).replace(/\s+\S*$/, '') + '…' : s;
 }
 
@@ -233,4 +241,155 @@ export async function charSummary(info: CharInfo, title: string, docId: string, 
     question: `Who is ${info.name} in “${title}”, as far as the reader has got? (The book calls them ${names}.) In two or three short sentences: who they are (or what it is, if a place or thing), who they are to the others, and what has happened with them so far. Use only the excerpts; say nothing about what comes later, and do not explain what the word means in general.`,
   });
   return r.text;
+}
+
+// ------------------------------------------------------------------ everyone in the book (so far)
+
+export interface CharEntry {
+  name: string;
+  /** the words that count as a mention of them */
+  forms: string[];
+  aka: string[];
+  /** mentions up to where the reader is */
+  count: number;
+  first?: string;
+  recent?: string;
+  /** what the book says they are like ("proud", "a young man of large fortune"), most said first */
+  traits: string[];
+  /** the people they appear with most */
+  with: string[];
+}
+
+/** words that a person does (after the name) or that are said of them, in the languages the app reads */
+const PERSON_AFTER = new RegExp(
+  `^\\s*(?:,\\s*)?(?:${'said says asked replied answered cried exclaimed whispered shouted thought looked smiled laughed turned felt knew went came had was is would could did sat stood began continued added observed remarked dijo preguntó respondió contestó exclamó gritó pensó miró sonrió era estaba tenía dit demanda répondit s’écria cria pensa regarda sourit était avait'.split(' ').join('|')})\\b`,
+  'iu',
+);
+const PERSON_BEFORE = /(?:said|asked|replied|answered|cried|dijo|preguntó|respondió|dit|demanda|répondit)\s*$/iu;
+const PLACE_BEFORE = /(?:\b(?:in|at|to|from|into|near|towards|en|a|de|desde|hacia|à|au|vers|dans))\s+$/iu;
+/** words that may follow "was" and are not something a person is like */
+const NOT_TRAIT = new Set(
+  'muy tan más bien mal said neither either bid a an the not in at to on of for by with from there here so very quite rather too also still now then never always all no one his her their its that this what which who as more most less much soon gone come going about over out up down off only just again already sure able obliged going been being half quiet'.split(' '),
+);
+const NUMBERS = new Set('one two three four five six seven eight nine ten eleven twelve hundred thousand uno dos tres cuatro cinco seis siete ocho nueve diez un deux trois quatre cinq sept huit neuf dix'.split(' '));
+const MALE = /^(mr|sir|lord|king|prince|duke|count|baron|captain|colonel|uncle|father|brother|monsieur|m|señor|senor|don|herr|signor|master)$/i;
+const FEMALE = /^(mrs|miss|ms|lady|dame|queen|princess|duchess|countess|baroness|aunt|mother|sister|madame|mme|mademoiselle|mlle|señora|senora|señorita|doña|dona|frau|fräulein|signora|mistress)$/i;
+const ADJ = /(?:ful|ous|ive|able|ible|ish|less|ent|ant|al|ic|ary|ory|y|le|id|ed|est|er|oso|osa|ivo|iva|ble|ente|ante|eux|euse|if|ive|ique)$/u;
+
+/**
+ * The characters of a book, from what has been read so far (`upTo`): names the book writes as names and that act like people
+ * (they speak, they are spoken to, they have titles) rather than places, with how often they come up, the other names they go by,
+ * what the book says they are like, and who they are seen with. Everything is found in the text itself, offline.
+ */
+export function listCharacters(text: string, upTo: number, max = 40): CharEntry[] {
+  const before = text.slice(0, Math.min(text.length, upTo));
+  if (before.length < 1500) return [];
+  const freq = new Map<string, number>();
+  // a name: "Darcy", "O’Brien", "Jean-Paul" (not "I’ll", not "Sancho-" from a dash)
+  for (const m of before.matchAll(/(?<![\p{L}\p{N}’'-])\p{Lu}\p{Ll}+(?:[-’']\p{Lu}\p{Ll}+)?(?![\p{L}’'])/gu)) freq.set(m[0], (freq.get(m[0]) ?? 0) + 1);
+  const cands = [...freq]
+    .filter(([w, k]) => k >= 3 && !COMMON.has(w) && !NUMBERS.has(w.toLowerCase()) && !TITLES.has(w.toLowerCase()) && !SMALL.has(w.toLowerCase()))
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 90)
+    .map(([w]) => w);
+  const titleAlt = [...TITLES].map((t) => esc(t.charAt(0).toUpperCase() + t.slice(1))).join('|');
+  type Cand = { w: string; at: number[]; person: number; place: number; titles: Map<string, number>; next: Map<string, number>; prev: Map<string, number> };
+  const found: Cand[] = [];
+  for (const w of cands) {
+    if (!nameWord(before, w)) continue;
+    const at = count(before, [w], false);
+    const c: Cand = { w, at, person: 0, place: 0, titles: new Map(), next: new Map(), prev: new Map() };
+    for (const i of at) {
+      const pre = before.slice(Math.max(0, i - 24), i);
+      const post = before.slice(i + w.length, i + w.length + 30);
+      const t = pre.match(new RegExp(`(?:^|[^\\p{L}])(${titleAlt})\\.?\\s+$`, 'u'));
+      if (t) c.titles.set(t[1], (c.titles.get(t[1]) ?? 0) + 1);
+      if (t || /^[’']s\b/.test(post) || PERSON_AFTER.test(post) || PERSON_BEFORE.test(pre) || /[“"«—]\s*$/.test(pre.trimEnd().slice(-2)) || /^\s*[,!?]\s*[”"»]/.test(post)) c.person++;
+      if (PLACE_BEFORE.test(pre)) c.place++;
+      const nx = post.match(/^\s+(\p{Lu}[\p{Ll}’'-]+)/u);
+      if (nx) c.next.set(nx[1], (c.next.get(nx[1]) ?? 0) + 1);
+      const pv = pre.match(/(\p{Lu}[\p{Ll}’'-]+)\s+$/u);
+      if (pv) c.prev.set(pv[1], (c.prev.get(pv[1]) ?? 0) + 1);
+    }
+    if (c.person >= 2 && c.person >= c.place * 0.8) found.push(c);
+  }
+  const byW = new Map(found.map((c) => [c.w, c]));
+  const entries: { name: string; forms: string[]; key: string; g: string }[] = [];
+  const merged = new Set<string>();
+  for (const c of found) {
+    // "Fitzwilliam" is nearly always "Fitzwilliam Darcy": part of Darcy's name, not someone else
+    const [nb, nk] = [...c.next].sort((a, b) => b[1] - a[1])[0] ?? [];
+    if (nb && byW.has(nb) && nk >= c.at.length * 0.6) {
+      merged.add(c.w);
+      continue;
+    }
+    // "Carrasco" is nearly always "Sansón Carrasco": the same person as Sansón
+    const [pb, pk] = [...c.prev].sort((a, b) => b[1] - a[1])[0] ?? [];
+    if (pb && byW.has(pb) && !merged.has(pb) && pk >= c.at.length * 0.6 && byW.get(pb)!.at.length >= c.at.length) {
+      merged.add(c.w);
+      continue;
+    }
+    // "Mr. Bennet" and "Mrs. Bennet" (and "Miss Bennet") are different people
+    const titled = [...c.titles].filter(([, k]) => k >= Math.max(2, c.at.length * 0.15));
+    const genders = new Set(titled.map(([t]) => (MALE.test(t) ? 'm' : FEMALE.test(t) ? 'f' : 'x')));
+    if (titled.length > 1 && genders.size > 1) {
+      for (const [t] of titled) entries.push({ name: `${t}${/^(Mr|Mrs|Ms|Dr|St)$/.test(t) ? '.' : ''} ${c.w}`, forms: [`${t}. ${c.w}`, `${t} ${c.w}`], key: `${t} ${c.w}`, g: MALE.test(t) ? 'm' : FEMALE.test(t) ? 'f' : '' });
+      continue;
+    }
+    const top = [...c.titles].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '';
+    entries.push({ name: c.w, forms: [c.w], key: c.w, g: MALE.test(top) ? 'm' : FEMALE.test(top) ? 'f' : '' });
+  }
+  // the fuller names the book uses (as other names), the sentences, what they are like, and who they are with
+  const sentenceOf = (i: number) => sentenceAt(text, i); // (the whole sentence, even when the reader's place cuts it)
+  const out: CharEntry[] = [];
+  const atOf = new Map<string, number[]>();
+  for (const e of entries) atOf.set(e.key, count(before, e.forms, false));
+  for (const e of entries) {
+    const at = atOf.get(e.key)!;
+    if (at.length < 3) continue;
+    const ref: NameRef = { name: e.name, forms: e.forms, icase: false, strong: true };
+    // other names: made only of names and titles ("Mr. Darcy", "Fitzwilliam Darcy"; not "Even Elizabeth"), and not someone of
+    // the other sex with the same family name ("Miss Darcy" is his sister)
+    const aka = akaOf(before, ref, before.length).filter((a) => {
+      const ws = a.split(' ');
+      const t = ws[0].replace(/\.$/, '');
+      if (e.g && ((e.g === 'm' && FEMALE.test(t)) || (e.g === 'f' && MALE.test(t)))) return false;
+      return ws.every((x) => byW.has(x) || merged.has(x) || TITLES.has(x.replace(/\.$/, '').toLowerCase()));
+    });
+    const traits = new Map<string, number>();
+    const formAlt = e.forms.map(formRe).join('|');
+    const add = (t: string) => {
+      const k = t.trim().replace(/\s+/g, ' ').toLowerCase();
+      if (k.length < 3 || k.length > 48 || NOT_TRAIT.has(k) || /ly$/.test(k) || /\b(said|says|que|quien|cual|qui|which|who|whom|le|se|lo)\b/.test(k) || k.split(' ').length > 6) return;
+      traits.set(k, (traits.get(k) ?? 0) + 1);
+    };
+    // "Darcy was proud", "Elizabeth seemed very glad", "Darcy, a tall young man," "the proud Darcy", "Sancho era gordo"
+    const reWas = new RegExp(`(?<![\\p{L}])(?:${formAlt})\\s+(?:was|is|seemed|looked|appeared|became|grew|era|estaba|parecía|était|semblait|paraissait)\\s+(?:(?:very|so|quite|rather|too|most|really|muy|tan|bastante|très|si|fort|bien)\\s+)?(\\p{Ll}{3,})(?![\\p{L}])`, 'gu');
+    const was = new Map<string, number>();
+    for (const m of before.matchAll(reWas)) if (ADJ.test(m[1]) && !/ing$/.test(m[1]) && !NOT_TRAIT.has(m[1])) was.set(m[1], (was.get(m[1]) ?? 0) + 1);
+    // "was surprised" once is something that happened, not what they are like: a word ending in -ed counts when it comes back
+    for (const [w, k] of was) if (!/ed$/.test(w) || k >= 2) for (let j = 0; j < k; j++) add(w);
+    // (in Spanish "a" is "to": only the English articles, and the others that cannot be mistaken)
+    const reApp = new RegExp(`(?<![\\p{L}])(?:${formAlt}),\\s+((?:${/\b(el|que|los|las|una)\b/.test(before.slice(0, 4000)) ? 'un|una' : /\b(les|une|des|est)\b/.test(before.slice(0, 4000)) ? 'un|une' : 'a|an|the'})\\s+[^,.;:!?“”"]{3,40}?),`, 'gu');
+    for (const m of before.matchAll(reApp)) if (!/\b(said|replied|asked|dijo|dit)\b/i.test(m[1])) add(m[1]);
+    const reBefore = new RegExp(`(?<![\\p{L}])(?:the|el|la|le)\\s+(\\p{Ll}{4,})\\s+(?:${formAlt})(?![\\p{L}])`, 'gu');
+    for (const m of before.matchAll(reBefore)) if (ADJ.test(m[1]) && !NOT_TRAIT.has(m[1])) add(m[1]);
+    // who they are with: other characters in the same sentence
+    const near = new Map<string, number>();
+    for (const i of at.length > 400 ? at.filter((_, k) => k % Math.ceil(at.length / 400) === 0) : at) {
+      const s = sentenceOf(i);
+      for (const o of entries) if (o.key !== e.key && o.forms.some((f) => s.includes(f))) near.set(o.name, (near.get(o.name) ?? 0) + 1);
+    }
+    out.push({
+      name: e.name,
+      forms: e.forms,
+      aka: aka.slice(0, 3),
+      count: at.length,
+      first: sentenceOf(at[0]),
+      recent: at.length > 1 ? sentenceOf(at[at.length - 1]) : undefined,
+      traits: [...traits].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([t]) => t),
+      with: [...near].filter(([, k]) => k >= 2).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n]) => n),
+    });
+  }
+  return out.sort((a, b) => b.count - a.count).slice(0, max);
 }

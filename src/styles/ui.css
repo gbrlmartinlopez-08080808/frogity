@@ -3819,3 +3819,15 @@
 .ob-keep .ob-remind { margin-top: 0; }
 .ob-keep .ob-remind small { overflow-wrap: anywhere; }
 .ob-keep-note { font-size: 10.5px; color: var(--muted); line-height: 1.4; padding: 0 4px; }
+
+/* Saved: one book's page (its saves and its characters) */
+.sv-bookpage { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin: 2px 14px 10px; padding: 12px 14px; border-radius: 18px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.sv-bookpage .sv-cover { width: 34px; height: 48px; border-radius: 6px; }
+.sv-bookpage .grow { flex: 1; min-width: 0; }
+.sv-bookpage b { display: block; font-family: var(--serif); font-size: 18px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sv-bookpage small { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
+.sv-tabs { flex: 1 0 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 3px; border-radius: 13px; background: rgba(127, 127, 127, 0.12); }
+.sv-tabs button { height: 34px; border-radius: 10px; font-size: 14px; font-weight: 600; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.sv-tabs button.on { background: var(--bg); color: var(--ink); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12); }
+.sv-tabs small { font-size: 11px; opacity: 0.7; }
+.sv-list.sv-chars { display: block; }

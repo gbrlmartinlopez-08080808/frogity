@@ -1,6 +1,8 @@
 // Saved: every highlight from every book, one lean card each. Tap a card to open it up (the whole passage, the book, when it was
 // saved, a note), and from there go back to the place in the book, copy, share or remove it.
 import { useEffect, useMemo, useState } from 'react';
+import { CHARS_EVENT, nameColours, savedChars, setNameColours, type BookChars, type NameColours } from '../lib/characters';
+import { CharacterList } from '../reader/Characters';
 import { createPortal } from 'react-dom';
 import * as db from '../lib/db';
 import { tr, loc } from '../lib/i18n';
@@ -114,7 +116,7 @@ function Cover({ doc }: { doc?: DocMeta }) {
   return <span className="sv-cover">{url ? <img src={url} alt="" draggable={false} /> : <Icon name="book" size={14} />}</span>;
 }
 
-export function Saved({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function Saved({ open, onClose, at }: { open: boolean; onClose: () => void; at?: { docId: string; tab: 'saves' | 'chars' } | null }) {
   const docs = useStore((s) => s.docs);
   const [items, setItems] = useState<Highlight[] | null>(null);
   const [layout, setLayout] = useState<Layout>(() => (localStorage.getItem('saves:layout') as Layout) || 'cards');
@@ -124,6 +126,34 @@ export function Saved({ open, onClose }: { open: boolean; onClose: () => void })
   const [q, setQ] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
   const [closing, setClosing] = useState(false);
+  // one book's page: its saves, and its characters
+  const [tab, setTab] = useState<'saves' | 'chars'>('saves');
+  const [charBooks, setCharBooks] = useState<Map<string, BookChars>>(new Map());
+  const [cols, setCols] = useState<NameColours>({ by: {} });
+  useEffect(() => {
+    if (!open) return;
+    setBook(at?.docId ?? 'all');
+    setTab(at?.tab ?? 'saves');
+    setOpenId(null);
+  }, [open, at]);
+  // which books have characters gathered (they get a page even with nothing saved)
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    const load = () =>
+      void Promise.all(docs.map(async (d) => [d.id, await savedChars(d.id)] as const)).then((r) => {
+        if (live) setCharBooks(new Map(r.filter((x): x is [string, BookChars] => !!x[1]?.list.length)));
+      });
+    load();
+    window.addEventListener(CHARS_EVENT, load);
+    return () => {
+      live = false;
+      window.removeEventListener(CHARS_EVENT, load);
+    };
+  }, [open, docs]);
+  useEffect(() => {
+    if (book !== 'all') void nameColours(book).then(setCols);
+  }, [book]);
 
   useEffect(() => {
     if (!open) return;
@@ -156,8 +186,10 @@ export function Saved({ open, onClose }: { open: boolean; onClose: () => void })
   const books = useMemo(() => {
     const n = new Map<string, number>();
     for (const h of items ?? []) n.set(h.docId, (n.get(h.docId) ?? 0) + 1);
+    for (const id of charBooks.keys()) if (!n.has(id)) n.set(id, 0);
+    if (book !== 'all' && !n.has(book)) n.set(book, 0);
     return [...n].filter(([id]) => byId.has(id)).sort((a, b) => b[1] - a[1]);
-  }, [items, byId]);
+  }, [items, byId, charBooks, book]);
   const list = useMemo(() => {
     const ql = q.trim().toLowerCase();
     const l = (items ?? []).filter(
@@ -285,13 +317,13 @@ export function Saved({ open, onClose }: { open: boolean; onClose: () => void })
             </button>
           ))}
         </div>
-        {books.length > 1 && (
+        {(books.length > 1 || book !== 'all') && (
           <div className="sv-chips">
             <button className={book === 'all' ? 'on' : ''} onClick={() => setBook('all')}>
               {tr('Every book')}
             </button>
             {books.map(([id, n]) => (
-              <button key={id} className={book === id ? 'on' : ''} onClick={() => setBook(book === id ? 'all' : id)}>
+              <button key={id} className={book === id ? 'on' : ''} onClick={() => (setBook(book === id ? 'all' : id), setTab('saves'))}>
                 <Cover doc={byId.get(id)} />
                 <span className="sv-chip-t">{byId.get(id)?.name}</span> <small className="mono">{n}</small>
               </button>
@@ -299,14 +331,44 @@ export function Saved({ open, onClose }: { open: boolean; onClose: () => void })
           </div>
         )}
       </div>
+      {book !== 'all' && (
+        <div className="sv-bookpage">
+          <Cover doc={byId.get(book)} />
+          <div className="grow">
+            <b>{byId.get(book)?.name}</b>
+            {byId.get(book)?.author && <small className="mono">{byId.get(book)?.author}</small>}
+          </div>
+          <div className="sv-tabs" role="tablist">
+            <button role="tab" aria-selected={tab === 'saves'} className={tab === 'saves' ? 'on' : ''} onClick={() => setTab('saves')}>
+              {tr('Saved')} <small className="mono">{list.length}</small>
+            </button>
+            <button role="tab" aria-selected={tab === 'chars'} className={tab === 'chars' ? 'on' : ''} onClick={() => setTab('chars')}>
+              {tr('Characters')} <small className="mono">{charBooks.get(book)?.list.length ?? 0}</small>
+            </button>
+          </div>
+        </div>
+      )}
+      {book !== 'all' && tab === 'chars' ? (
+        <div className="sv-list sv-chars">
+          <CharacterList
+            docId={book}
+            list={charBooks.get(book)?.list ?? []}
+            colours={cols}
+            onColours={(c) => (setCols(c), void setNameColours(book, c))}
+            note={charBooks.get(book) ? `${tr('as far as you have read')} · ${Math.round(charBooks.get(book)!.reached * 100)}%` : tr('Open the book: its characters are gathered as you read (never past where you are).')}
+          />
+        </div>
+      ) : (
       <div className={`sv-list l-${layout}`}>
         {items && !list.length ? (
           <div className="sv-empty">
             <Icon name="bookmark" size={28} />
             <p>
-              {items.length
-                ? tr('Nothing matches these filters.')
-                : tr('Nothing saved yet. Select words, a sentence or a paragraph in a book and tap Highlight: it is saved here, with every other one from all your books.')}
+              {book !== 'all' && !q.trim() && kind === 'all'
+                ? tr('Nothing saved from this book yet. Select a word, a sentence or a few paragraphs and tap Save.')
+                : items.length
+                  ? tr('Nothing matches these filters.')
+                  : tr('Nothing saved yet. Select a word, a sentence or a few paragraphs in a book and tap Save: it is kept here, with everything else you save from all your books.')}
             </p>
           </div>
         ) : layout === 'books' ? (
@@ -324,6 +386,7 @@ export function Saved({ open, onClose }: { open: boolean; onClose: () => void })
           list.map(card)
         )}
       </div>
+      )}
     </div>,
     document.body,
   );

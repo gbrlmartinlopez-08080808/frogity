@@ -582,6 +582,14 @@ function DocMenu({ doc, onClose, onOpen, onConvert, onSelect, onCover }: { doc: 
                 <span className="ic">
                   <Icon name="book" />
                 </span>{tr("Open")}</button>
+              <button className="action" onClick={() => (onClose(), window.dispatchEvent(new CustomEvent('frogity:show-saves', { detail: { docId: d.id, tab: 'chars' } })))}>
+                <span className="ic">
+                  <Icon name="people" />
+                </span>{tr("Characters")}</button>
+              <button className="action" onClick={() => (onClose(), window.dispatchEvent(new CustomEvent('frogity:show-saves', { detail: { docId: d.id } })))}>
+                <span className="ic">
+                  <Icon name="bookmark" />
+                </span>{tr("Saved & characters")}</button>
               <button className="action" onClick={() => (onClose(), onConvert(d))}>
                 <span className="ic">
                   <Pixel name="convert" size={16} />

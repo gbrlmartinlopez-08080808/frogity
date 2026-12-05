@@ -20,10 +20,12 @@ import { PixelBar, PixelLoader, Segmented, Sheet, toast } from '../ui/kit';
 import { PdfView, type PdfViewHandle } from './PdfView';
 import { DocxView } from './DocxView';
 import { HighlightMenu, LookupCard, SelectionMenu, ZoomViewer, type CharacterLookup } from './Lookup';
-import { charInfo, charSummary, findName } from './character';
+import { charInfo, charSummary, findName, type CharEntry } from './character';
 import { ListenBar } from './ListenBar';
 import { bookLang as readingLang, warmVoiceFor } from '../lib/voices';
 import { NewLangSheet } from './NewLangSheet';
+import { CharacterList } from './Characters';
+import { CHARS_EVENT, colourFor, gatherChars, nameColours, savedChars, setNameColours, type BookChars, type NameColours } from '../lib/characters';
 import { offerFor, type DlItem } from '../lib/downloads';
 
 /** languages already offered this session (a "Not now" is not asked again until the app is opened next) */
@@ -31,7 +33,7 @@ const offeredLangs = new Set<string>();
 import { ContentsSheet, MoreSheet, THEMES, TypeSheet, type MoreAction } from './sheets';
 import { BinaryView, CodeView, ImageView, MediaView, SheetView } from './OtherViews';
 import { kindOf, OPEN_SAVE_EVENT, SavesIntro, savesChanged } from '../screens/Saved';
-import { anchorFromSelection, applyHighlights, growSelection, clearMarks, findAll, locateHighlights, selectionSpan, spanText, wordAt, wrapSentences } from './dom';
+import { anchorFromSelection, applyHighlights, applyNameColours, growSelection, clearMarks, findAll, locateHighlights, selectionSpan, spanText, wordAt, wrapSentences } from './dom';
 import { AskSheet } from './Ask';
 import { EndNote, useEndPull } from './EndPull';
 import { escapeHtml } from '../lib/sanitize';
@@ -111,7 +113,7 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
   const [listen, setListen] = useState(false);
   const [listening, setListening] = useState(false);
   const [chrome, setChrome] = useState(true);
-  const [sheet, setSheet] = useState<null | 'type' | 'contents' | 'more' | 'info' | 'ocr' | 'ask' | 'remove'>(null);
+  const [sheet, setSheet] = useState<null | 'type' | 'contents' | 'more' | 'info' | 'ocr' | 'ask' | 'remove' | 'chars'>(null);
   const [askSel, setAskSel] = useState<string | undefined>();
   const [imgLayer, setImgLayer] = useState<{ words: { t: string; x0: number; y0: number; x1: number; y1: number }[]; w: number; h: number } | null>(null);
   const [find, setFind] = useState<string | null>(null);
@@ -683,6 +685,67 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
     const root = flowRef.current;
     if (root && flowReady) applyHighlights(root, highlights);
   }, [flowReady, highlights]);
+
+  // ---------------------------------------------------------------- the book's characters, and their names in colour
+  const [chars, setChars] = useState<BookChars | null>(null);
+  const [charsBusy, setCharsBusy] = useState(false);
+  const [nameCol, setNameCol] = useState<NameColours>({ by: {} });
+  useEffect(() => {
+    let live = true;
+    const load = () => {
+      void savedChars(id).then((c) => live && c && setChars(c));
+      void nameColours(id).then((c) => live && setNameCol(c));
+    };
+    load();
+    const on = (e: Event) => (e as CustomEvent<{ docId: string }>).detail?.docId === id && load();
+    window.addEventListener(CHARS_EVENT, on);
+    return () => {
+      live = false;
+      window.removeEventListener(CHARS_EVENT, on);
+    };
+  }, [id]);
+  /** gathers the characters up to where the reader is (in the background; kept for the book's page in Saved) */
+  const refreshChars = async (force = false) => {
+    if (!liquid && !isPdf) return;
+    setCharsBusy(true);
+    try {
+      const text = await getDocTextRef.current();
+      const reached = isPdf && !liquid ? page / Math.max(1, doc.pages ?? 1) : progRef.current;
+      setChars(await gatherChars(id, text, reached, force));
+    } catch {
+      /* no readable text */
+    }
+    setCharsBusy(false);
+  };
+  // a while after the book opens (only a book with a story to it: a long text), and again when the sheet is opened
+  useEffect(() => {
+    if (!flowReady || growing) return;
+    const t = setTimeout(() => {
+      if ((flowRef.current?.textContent?.length ?? 0) > 20_000) void refreshChars();
+    }, 9000);
+    return () => clearTimeout(t);
+  }, [flowReady, growing, id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (sheet === 'chars') void refreshChars();
+  }, [sheet]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const root = flowRef.current;
+    if (!root || !flowReady) return;
+    const list = chars?.list ?? [];
+    const names = list.map((c) => ({ forms: [...c.forms, ...c.aka.filter((a) => !list.some((o) => o !== c && o.forms.includes(a)))], colour: colourFor(nameCol, list, c.name) ?? '' })).filter((x) => x.colour);
+    const t = setTimeout(() => applyNameColours(root, names), 60);
+    return () => clearTimeout(t);
+  }, [flowReady, chars, nameCol]);
+  const changeColours = (c: NameColours) => {
+    setNameCol(c);
+    void setNameColours(id, c);
+  };
+  const charSummaryFor = async (c: CharEntry) => {
+    const text = await getDocTextRef.current();
+    const reached = isPdf && !liquid ? page / Math.max(1, doc.pages ?? 1) : progRef.current;
+    const info = charInfo(text, { name: c.name, forms: c.forms, icase: false, strong: true }, Math.round(text.length * Math.min(1, reached)) + 600);
+    return charSummary(info, doc.name, id, flowRef.current?.dataset.lang);
+  };
 
   // ---------------------------------------------------------------- status bar & theme
   useEffect(() => {
@@ -1913,6 +1976,8 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
     { id: 'tonote', label: 'Make an editable note (Frogity)', icon: 'edit', right: 'edit anywhere', hidden: !['docx', 'odt', 'rtf', 'html', 'markdown', 'text', 'epub'].includes(doc.kind) },
     { id: 'form', label: 'Fill this form', icon: 'edit', right: form ? `${form.fields.length} fields` : undefined, hidden: !form },
     { id: 'ask', label: 'Ask Froggy', icon: 'frog', right: 'free ai' },
+    { id: 'chars', label: 'Characters', icon: 'people', right: chars?.list.length ? String(chars.list.length) : undefined, hidden: !liquid && !isPdf },
+    { id: 'bookpage', label: 'Saved & characters', icon: 'bookmark', right: 'this book' },
     { id: 'bookmark', label: hereMark ? 'Remove bookmark here' : 'Bookmark this spot', icon: 'bookmark' },
     { id: 'mode', label: liquid ? 'Original pages' : 'Liquid view', icon: liquid ? 'page' : 'liquid', right: !liquid && liq.busy && !liq.ready ? `${Math.round(liq.progress * 100)}%` : undefined, hidden: !(isPdf || isDocx) || (isDocx && docxFail) },
     { id: 'thumbs', label: thumbs ? 'Hide page thumbnails' : 'Page thumbnails', icon: 'sidebar', hidden: !isPdf || liquid },
@@ -1934,6 +1999,8 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
     else if (a === 'convert') onConvert(doc, liquid ? flowRef.current : null);
     else if (a === 'ocr') runOcr();
     else if (a === 'info') setSheet('info');
+    else if (a === 'chars') setSheet('chars');
+    else if (a === 'bookpage') window.dispatchEvent(new CustomEvent('frogity:show-saves', { detail: { docId: id } }));
     else if (a === 'edit') setWriting(true);
     else if (a === 'tonote') void makeNote();
     else if (a === 'remove') setSheet('remove');
@@ -2313,6 +2380,21 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
         }}
       />
       <NewLangSheet offer={langOffer} onClose={() => setLangOffer(null)} />
+      <Sheet open={sheet === 'chars'} onClose={() => setSheet(null)} title={tr('Characters')}>
+        <div className="sheet-body">
+          <CharacterList
+            docId={id}
+            list={chars?.list ?? (charsBusy ? null : [])}
+            busy={charsBusy}
+            colours={nameCol}
+            onColours={changeColours}
+            summary={charSummaryFor}
+            aiOk={!!settings.aiOk}
+            onConsent={() => void updateSettings({ aiOk: true })}
+            note={chars?.list.length ? `${tr('as far as you have read')} · ${Math.round(chars.reached * 100)}%` : undefined}
+          />
+        </div>
+      </Sheet>
       <Sheet open={sheet === 'info'} onClose={() => setSheet(null)} title={tr("About this file")}>
         <div className="sheet-body">
           {[

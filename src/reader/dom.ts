@@ -508,3 +508,31 @@ export function growSelection(root: HTMLElement, to: 'sentence' | 'paragraph', l
   sel.addRange(out);
   return true;
 }
+
+/**
+ * Colours characters' names in the text (each name in its own colour), for the book's name-colour setting. `names` holds the
+ * forms that count as each character ("Mr. Darcy", "Darcy") and the colour to show them in; the longest form wins where two
+ * overlap.
+ */
+export function applyNameColours(root: HTMLElement, names: { forms: string[]; colour: string }[]) {
+  clearMarks(root, 'nm');
+  if (!names.length) return;
+  const idx = textIndex(root);
+  const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const hits: { s: number; e: number; colour: string }[] = [];
+  for (const n of names) {
+    const alt = [...n.forms].sort((a, b) => b.length - a.length).map((f) => f.split(' ').map((w) => esc(w.replace(/\.$/, '')) + (w.endsWith('.') ? '\\.?' : '')).join('\\s+'));
+    if (!alt.length) continue;
+    const re = new RegExp(`(?<![\\p{L}\\p{N}])(?:${alt.join('|')})(?![\\p{L}\\p{N}])`, 'gu');
+    for (const m of idx.text.matchAll(re)) hits.push({ s: m.index ?? 0, e: (m.index ?? 0) + m[0].length, colour: n.colour });
+  }
+  // the longest first where two overlap ("Mr. Darcy" over "Darcy"), then from the end so earlier places stay put
+  hits.sort((a, b) => a.s - b.s || b.e - a.e);
+  const keep: typeof hits = [];
+  for (const h of hits) if (!keep.length || h.s >= keep[keep.length - 1].e) keep.push(h);
+  for (const h of keep.reverse()) {
+    const r = rangeFor(idx, h.s, h.e);
+    if (!r) continue;
+    for (const m of wrapRange(r, 'nm')) m.style.setProperty('--nm', h.colour);
+  }
+}
