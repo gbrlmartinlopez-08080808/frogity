@@ -445,13 +445,14 @@ export function Ruler({
 }
 
 // ------------------------------------------------------------------ toasts
-let toastMsg: { text: string; id: number; kind?: 'award' | 'ice'; onClick?: () => void } | null = null;
+let toastMsg: { text: string; id: number; kind?: 'award' | 'ice'; onClick?: () => void; link?: string } | null = null;
 const toastSubs = new Set<() => void>();
 let toastSeq = 0;
-export function toast(text: string, kind?: 'award' | 'ice', onClick?: () => void) {
+/** `link`: the tap's words, shown as a small link after the message (instead of an arrow), and the notice stays a little longer */
+export function toast(text: string, kind?: 'award' | 'ice', onClick?: () => void, link?: string) {
   // a message that can be tapped gets its arrow from the toast itself: never two
   if (onClick) text = text.replace(/\s*→\s*$/, '');
-  toastMsg = { text, id: ++toastSeq, kind, onClick };
+  toastMsg = { text, id: ++toastSeq, kind, onClick, link };
   toastSubs.forEach((s) => s());
   const id = toastMsg.id;
   setTimeout(() => {
@@ -459,7 +460,7 @@ export function toast(text: string, kind?: 'award' | 'ice', onClick?: () => void
       toastMsg = null;
       toastSubs.forEach((s) => s());
     }
-  }, onClick ? 5200 : kind ? 3200 : 2000); // short: long enough to read (and to tap Undo), never lingering
+  }, link ? 7000 : onClick ? 5200 : kind ? 3200 : 2000); // short: long enough to read (and to tap Undo), never lingering
 }
 export function Toasts() {
   const msg = useSyncExternalStore(
@@ -486,7 +487,7 @@ export function Toasts() {
       }}
     >
       <span>{tr(msg.text)}</span>
-      {msg.onClick && <span aria-hidden>→</span>}
+      {msg.link ? <u className="toast-link">{tr(msg.link)}</u> : msg.onClick && <span aria-hidden>→</span>}
     </div>, document.body
   ) : null;
 }

@@ -2315,3 +2315,29 @@
   opacity: 1;
   width: 6px;
 }
+
+/* the voice for each language: three languages, then natural voices and the phone's own, each under a small heading */
+.vpref .lang-chips {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-bottom: 12px;
+}
+.vpref-why {
+  margin: 0 0 6px;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+.vpref-h {
+  margin: 16px 0 8px;
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.vpref .actions {
+  gap: 6px;
+}
+
+/* "How to avoid this" (the natural voice could not read) */
+.how-avoid .how-list { margin: 4px 0 12px; padding-left: 18px; display: grid; gap: 7px; font-size: 14px; line-height: 1.4; }
+.how-avoid .how-list li::marker { color: var(--accent); }

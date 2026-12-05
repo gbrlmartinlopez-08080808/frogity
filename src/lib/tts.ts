@@ -267,18 +267,50 @@ export async function stopSpeaking() {
   } else window.speechSynthesis?.cancel();
 }
 
-/** Split text into sentences (Intl.Segmenter where available). */
+/** Words with a full stop that do not end a sentence (titles, abbreviations), in the languages Frogity reads. */
+const ABBREV = new Set(
+  'mr mrs ms mx dr st sr sra srta jr prof capt col gen lt sgt rev hon gov sen rep pres mt ft ave rd blvd no nos vol vols fig figs ch chap pp ed eds etc vs cf ca approx dept est inc ltd co corp jan feb mar apr jun jul aug sep sept oct nov dec mon tue wed thu fri sat sun mme mlle mm me dra dña dn ud uds sto sta pág cap op ibid al'.split(' '),
+);
+/** The sentence before ends on something that is not really the end: an abbreviation, an initial, "p.m.". */
+function endsOnAbbrev(seg: string) {
+  const m = seg.trimEnd().match(/(?:^|[\s(“"'‘«—–-])([\p{L}][\p{L}.]*)\.$/u);
+  if (!m) return false;
+  const w = m[1].toLowerCase();
+  if (ABBREV.has(w)) return true;
+  if (/^\p{Lu}$/u.test(m[1])) return true; // an initial: "J. R. R. Tolkien"
+  if (/^(?:\p{L}\.)+\p{L}$/u.test(m[1])) return true; // "p.m", "e.g", "U.S"
+  return false;
+}
+
+/**
+ * Split text into sentences (Intl.Segmenter where available), then put back together what it splits wrongly: after "Mr."
+ * or an initial, and a line of dialogue from the words that follow it ("Yes!" she said.), which is one sentence when read.
+ */
 export function sentences(text: string, lang = 'en'): { text: string; start: number }[] {
-  const out: { text: string; start: number }[] = [];
+  const raw: { text: string; start: number }[] = [];
   const Seg = (Intl as unknown as { Segmenter?: typeof Intl.Segmenter }).Segmenter;
   if (Seg) {
     const seg = new Seg(lang, { granularity: 'sentence' });
-    for (const s of seg.segment(text)) if (s.segment.trim()) out.push({ text: s.segment, start: s.index });
-    return out;
+    for (const s of seg.segment(text)) if (s.segment.trim()) raw.push({ text: s.segment, start: s.index });
+  } else {
+    const re = /[^.!?]+[.!?]+["'”’)\]]*\s*|[^.!?]+$/g;
+    let m;
+    while ((m = re.exec(text))) if (m[0].trim()) raw.push({ text: m[0], start: m.index });
   }
-  const re = /[^.!?]+[.!?]+["'”’)\]]*\s*|[^.!?]+$/g;
-  let m;
-  while ((m = re.exec(text))) if (m[0].trim()) out.push({ text: m[0], start: m.index });
+  const out: { text: string; start: number }[] = [];
+  for (const s of raw) {
+    const prev = out[out.length - 1];
+    const head = s.text.replace(/^[\s"'”’»)\]]+/u, '');
+    const glue =
+      prev &&
+      (endsOnAbbrev(prev.text) ||
+        // the sentence goes on in lower case: a dialogue tag after a quote, or words after an ellipsis
+        (/^\p{Ll}/u.test(head) && /(?:[!?…]|\.\.\.)\s*["'”’»)]*\s*$|["'”’»]\s*$/u.test(prev.text)) ||
+        // a lone closing quote or bracket left on its own
+        /^["'”’»)\]]+\s*$/u.test(s.text));
+    if (glue) prev.text = text.slice(prev.start, s.start + s.text.length);
+    else out.push({ ...s });
+  }
   return out;
 }
 
