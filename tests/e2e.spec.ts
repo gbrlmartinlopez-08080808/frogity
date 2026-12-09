@@ -483,6 +483,12 @@ test('the first book in a language asks for its voice once; the choice holds for
     await page.evaluate((n) => ([...document.querySelectorAll('.shelf-row')].find((r) => r.textContent?.includes(n)) as HTMLElement | undefined)?.click(), name);
     await page.locator('.flow p').first().waitFor();
     await page.waitForTimeout(800);
+    // (online, the book's language is offered for download first: not now)
+    const offer = page.getByRole('dialog', { name: /This book is in/ });
+    if (await offer.isVisible().catch(() => false) || (await page.waitForTimeout(1600), await offer.isVisible().catch(() => false))) {
+      await offer.getByRole('button', { name: 'Not now' }).click();
+      await page.waitForTimeout(600);
+    }
     if (!(await page.locator('.r-dock .seg button', { hasText: 'Listen' }).evaluate((e) => e.getBoundingClientRect().bottom < innerHeight))) await page.mouse.click(195, 420);
     await page.waitForTimeout(400);
     await page.locator('.r-dock .seg button', { hasText: 'Listen' }).click();
