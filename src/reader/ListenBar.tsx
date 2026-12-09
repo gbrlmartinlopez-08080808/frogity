@@ -190,7 +190,7 @@ export function ListenBar({ root, scroller, startAt, onPlaying, docId, title = '
     let text = '';
     let i = from;
     // one paragraph per request: the voice ends it, and the gap before the next request is the space between paragraphs
-    const blockOf = (k: number) => spansOf(root, k)[0]?.closest('p, li, h1, h2, h3, h4, h5, h6, blockquote, figcaption, td, pre, dd, dt');
+    const blockOf = (k: number) => spansOf(root, k)[0]?.closest('p, li, h1, h2, h3, h4, h5, h6, blockquote, figcaption, td, pre, dd, dt, .sb');
     let block: Element | null | undefined;
     for (; i < n; i++) {
       if (text && block !== undefined && blockOf(i) !== block) break;
@@ -463,7 +463,7 @@ export function ListenBar({ root, scroller, startAt, onPlaying, docId, title = '
         // around a line of dialogue (the next speaker answers); the longest after a heading
         const lastI = job.ch.parts[job.ch.parts.length - 1].i;
         const endsSentence = /[.!?…]["”’»)\]]*$/.test(job.ch.text) && job.ch.next > lastI;
-        const blockOf = (i: number) => spansOf(root, i)[0]?.closest('p, li, h1, h2, h3, h4, h5, h6, blockquote, figcaption, td, pre, dd, dt');
+        const blockOf = (i: number) => spansOf(root, i)[0]?.closest('p, li, h1, h2, h3, h4, h5, h6, blockquote, figcaption, td, pre, dd, dt, .sb');
         const here = endsSentence ? blockOf(lastI) : null;
         const after = here ? blockOf(lastI + 1) : null;
         const talk = (el?: Element | null) => !!el && DIALOGUE.test(el.textContent ?? '') && (el.textContent ?? '').length < 400;

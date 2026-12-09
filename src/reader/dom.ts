@@ -2,17 +2,37 @@
 import { sentences } from '../lib/tts';
 
 const BLOCKS = 'p,li,h1,h2,h3,h4,h5,h6,blockquote,figcaption,dd,dt,td,th,pre';
+const BOX = 'div,section,article,header,footer,main,aside,figure';
 
 /** Wrap every sentence in <span class="s" data-i> (possibly several spans per sentence). Returns sentence count. */
 export function wrapSentences(root: HTMLElement, lang = 'en'): number {
   if (root.dataset.wrapped) return Number(root.dataset.wrapped);
   let n = 0;
-  const blocks = Array.from(root.querySelectorAll<HTMLElement>(BLOCKS)).filter((b) => !b.querySelector(BLOCKS) || b.tagName === 'LI');
+  const real = Array.from(root.querySelectorAll<HTMLElement>(BLOCKS)).filter((b) => !b.querySelector(BLOCKS) || b.tagName === 'LI');
+  // text that sits in no paragraph at all (an e-book can keep lines, like the cast of a scene, in plain boxes): its nearest box is
+  // read as a paragraph of its own, in its place among the others, so nothing on the page is left unread
+  const stray = new Set<HTMLElement>();
+  const all = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let t = all.nextNode() as Text | null; t; t = all.nextNode() as Text | null) {
+    const pe = t.parentElement;
+    if (!t.data.trim() || !pe || pe.closest(BLOCKS) || pe.closest('.katex, math, script, style, .eqno, .lq-sources, .gen-toc, nav, .s')) continue;
+    const box = pe.closest<HTMLElement>(BOX);
+    stray.add(box && root.contains(box) && box !== root ? box : root);
+  }
+  const blocks = stray.size ? [...real, ...stray].sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1)) : real;
+  for (const b of stray) if (b !== root) b.classList.add('sb');
   for (const b of blocks) {
     if (b.closest('.katex, math, pre') && b.tagName !== 'PRE') continue;
     if (b.closest('.lq-sources, .gen-toc')) continue; // the folded sources at the back, and the made-up contents, are not read aloud
+    const box = stray.has(b);
     const walker = document.createTreeWalker(b, NodeFilter.SHOW_TEXT, {
-      acceptNode: (t) => (t.parentElement?.closest('.katex, math, .s, .eqno') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+      acceptNode: (t) => {
+        const pe = t.parentElement;
+        if (!pe || pe.closest('.katex, math, .s, .eqno')) return NodeFilter.FILTER_REJECT;
+        // a box reads only its own loose text: its paragraphs, and the boxes inside it, are read by themselves
+        if (box && (pe.closest(BLOCKS) || (pe.closest(BOX) ?? root) !== (b === root ? root : b) || pe.closest('script, style, nav, .lq-sources, .gen-toc'))) return NodeFilter.FILTER_REJECT;
+        return NodeFilter.FILTER_ACCEPT;
+      },
     });
     const nodes: Text[] = [];
     let full = '';

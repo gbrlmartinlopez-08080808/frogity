@@ -30,6 +30,7 @@ export const RELEASES: Release[] = [
         dir: 'listening',
         items: [
           { file: 'nothing skipped', what: 'Tested on whole books in English, Spanish and French: every sentence is read, including headings, short lines of dialogue, numbers on their own line and very long sentences.' },
+          { file: 'loose lines', what: 'Lines an e-book keeps outside its paragraphs (the cast of a scene, a notice at the top) are read too, in their place.' },
           { file: 'cleaner speech', what: 'Lines of dashes, table borders, _underscores_ and S P A C E D titles are no longer read out; decimals, French quotes and ranges like “10–20” are.' },
           { file: 'highlight', what: 'With voices that do not report each word, the highlight now learns the voice’s pace and keeps up with it.' },
         ],
