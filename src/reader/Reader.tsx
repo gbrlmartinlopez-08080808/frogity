@@ -2078,7 +2078,11 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
     else if (a === 'ocr') runOcr();
     else if (a === 'info') setSheet('info');
     else if (a === 'chars') setSheet('chars');
-    else if (a === 'bookpage') window.dispatchEvent(new CustomEvent('frogity:show-saves', { detail: { docId: id } }));
+    else if (a === 'bookpage') {
+      // its characters as far as the reader has got, gathered now if they were not yet (the page shows them when they are ready)
+      void refreshChars();
+      window.dispatchEvent(new CustomEvent('frogity:show-saves', { detail: { docId: id } }));
+    }
     else if (a === 'edit') setWriting(true);
     else if (a === 'tonote') void makeNote();
     else if (a === 'remove') setSheet('remove');

@@ -355,7 +355,13 @@ export function Saved({ open, onClose, at }: { open: boolean; onClose: () => voi
             list={charBooks.get(book)?.list ?? []}
             colours={cols}
             onColours={(c) => (setCols(c), void setNameColours(book, c))}
-            note={charBooks.get(book) ? `${tr('as far as you have read')} · ${Math.round(charBooks.get(book)!.reached * 100)}%` : tr('Open the book: its characters are gathered as you read (never past where you are).')}
+            note={
+              charBooks.get(book)
+                ? `${tr('as far as you have read')} · ${Math.round(charBooks.get(book)!.reached * 100)}%`
+                : byId.get(book)?.position || (byId.get(book)?.progress ?? 0) > 0
+                  ? tr('No characters yet: they appear as you read (never past where you are).')
+                  : tr('Open the book: its characters are gathered as you read (never past where you are).')
+            }
           />
         </div>
       ) : (

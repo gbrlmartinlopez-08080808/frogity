@@ -583,6 +583,7 @@ export const NEW: [string, string, string][] = [
   ["Highlight and save", "Resaltar y guardar", "Surligner et enregistrer"],
   ["Remove highlight", "Quitar resaltado", "Retirer le surlignage"],
   ["Colour every name", "Colorear todos los nombres", "Colorer tous les noms"],
+  ["No characters yet: they appear as you read (never past where you are).", "Aún no hay personajes: aparecen a medida que lees (nunca más allá de donde vas).", "Pas encore de personnages : ils apparaissent au fil de ta lecture (jamais au-delà de là où tu es)."],
   ["Open the book: its characters are gathered as you read (never past where you are).", "Abre el libro: sus personajes se reúnen a medida que lees (nunca más allá de donde vas).", "Ouvre le livre : ses personnages sont réunis au fil de ta lecture (jamais au-delà de là où tu es)."],
   ["finding the characters", "buscando los personajes", "recherche des personnages"],
   ["Origin", "Origen", "Origine"],

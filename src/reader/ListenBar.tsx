@@ -521,6 +521,9 @@ export function ListenBar({ root, scroller, startAt, onPlaying, docId, title = '
     let first = true;
     let fails = 0;
     let voiceOff = false; // after a few misses in a row, the engine is left to pick its own voice
+    // how fast this voice really speaks (characters a second at this speed), learnt from each piece it finishes: voices that do
+    // not say which word they are on are followed at their own pace, not a guess
+    let cps = 13 * Math.max(0.5, opts.current.ttsRate);
     type PreT = { ch: Chunk; q: Promise<Awaited<ReturnType<typeof queueSpeak>>>; from: number; fromOff: number };
     /** the next piece from where reading has got to (very long sentences in parts; the phone's voice refuses very long text) */
     const take = (target: number) => {
@@ -583,9 +586,9 @@ export function ListenBar({ root, scroller, startAt, onPlaying, docId, title = '
         move(ci);
       });
       // engines that report no word positions: the highlight moves at the speaking pace, and the next piece is queued a moment in
-      const expected = (ch.text.length / (13 * Math.max(0.5, s.ttsRate))) * 1000;
+      const expected = (ch.text.length / cps) * 1000;
       const timer = setInterval(() => {
-        if (!heard) move(((Date.now() - t0) / 1000) * 13 * s.ttsRate);
+        if (!heard) move(((Date.now() - t0) / 1000) * cps);
         if (Date.now() - t0 > 600) queueNext();
       }, 250);
       let stallT = 0;
@@ -631,6 +634,11 @@ export function ListenBar({ root, scroller, startAt, onPlaying, docId, title = '
         return { at, done: true };
       }
       fails = 0;
+      if (!heard && ch.text.length > 60) {
+        const took = (Date.now() - t0) / 1000;
+        const seen = ch.text.length / Math.max(0.5, took);
+        if (seen > 4 && seen < 60) cps = cps * 0.6 + seen * 0.4;
+      }
       if (sleepAt.current && Date.now() > sleepAt.current) {
         dropPre();
         await stopSpeaking();
