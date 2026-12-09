@@ -2,7 +2,7 @@
 # Vercel build: copy the page and the newest APK from ../releases into dist/.
 set -e
 rm -rf dist && mkdir -p dist
-cp -r index.html icon.png qrcode.js shots art dist/
+cp -r index.html icon.png kid-white.png kid-black.png leap.mp4 qrcode.js shots art dist/
 apk=$(ls ../releases/Frogity-*.apk | sort -V | tail -1)
 cp "$apk" dist/Frogity.apk
 ver=$(basename "$apk" .apk | sed 's/Frogity-//')

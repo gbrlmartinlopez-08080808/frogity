@@ -28,41 +28,125 @@ export function openArchive(doc: DocMeta): Promise<Zim> {
   return z;
 }
 
-/** A cover for an archive: the usual typographic cover with the archive's own icon on it. */
-export async function zimCover(title: string, icon?: Blob, author?: string): Promise<Blob> {
-  const base = await generatedCover(title, 'zim', author);
-  if (!icon) return base;
+/** A cover for an archive: a cloth-bound volume in the archive's own colour, with its icon, name, language and size. */
+export async function zimCover(title: string, icon?: Blob, author?: string, extra?: { language?: string; count?: number }): Promise<Blob> {
   try {
-    const [bg, ic] = await Promise.all([createImageBitmap(base), createImageBitmap(icon)]);
+    await Promise.all([document.fonts.load('500 30px "Noto Serif"'), document.fonts.load('400 12px "JetBrains Mono"')]).catch(() => {});
+    const W = 360;
+    const H = 520;
     const c = document.createElement('canvas');
-    c.width = bg.width;
-    c.height = bg.height;
+    c.width = W;
+    c.height = H;
     const ctx = c.getContext('2d')!;
-    ctx.drawImage(bg, 0, 0);
-    // in place of the small format glyph at the top, where the cover peeks out of the shelf's pocket
-    const size = 60;
-    const x = 26;
-    const y = 26;
-    ctx.fillStyle = ctx.getImageData(8, 8, 1, 1).data.slice(0, 3).reduce((a, v, i) => a + (i ? ',' : '') + v, 'rgb(') + ')';
-    ctx.fillRect(x - 4, y - 4, size + 8, size + 8);
-    ctx.save();
+    const ic = icon ? await createImageBitmap(icon).catch(() => undefined) : undefined;
+    // the archive's colour: the average of its icon's coloured pixels, deepened like book cloth
+    let rgb = [38, 52, 44];
+    if (ic) {
+      const t = document.createElement('canvas');
+      t.width = t.height = 24;
+      const tc = t.getContext('2d')!;
+      tc.drawImage(ic, 0, 0, 24, 24);
+      const d = tc.getImageData(0, 0, 24, 24).data;
+      let r = 0, g = 0, b = 0, n = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        const [R, G, B, A] = [d[i], d[i + 1], d[i + 2], d[i + 3]];
+        const sat = Math.max(R, G, B) - Math.min(R, G, B);
+        if (A < 128 || (sat < 24 && (R > 225 || R < 30))) continue;
+        r += R; g += G; b += B; n++;
+      }
+      if (n) rgb = [r / n, g / n, b / n].map((v) => Math.round(v * 0.42 + 14));
+    }
+    const [r, g, b] = rgb;
+    const grad = ctx.createLinearGradient(0, 0, W, H);
+    grad.addColorStop(0, `rgb(${r + 10},${g + 10},${b + 10})`);
+    grad.addColorStop(1, `rgb(${Math.max(0, r - 8)},${Math.max(0, g - 8)},${Math.max(0, b - 8)})`);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+    // cloth weave
+    ctx.globalAlpha = 0.05;
+    ctx.fillStyle = '#fff';
+    for (let y = 0; y < H; y += 3) ctx.fillRect(0, y, W, 1);
+    ctx.globalAlpha = 0.035;
+    for (let x = 0; x < W; x += 3) ctx.fillRect(x, 0, 1, H);
+    ctx.globalAlpha = 1;
+    // spine shadow
+    const sp = ctx.createLinearGradient(0, 0, 26, 0);
+    sp.addColorStop(0, 'rgba(0,0,0,.28)');
+    sp.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = sp;
+    ctx.fillRect(0, 0, 26, H);
+    // icon on a paper label, near the top so it peeks out of the shelf's pocket
+    const x = 34;
+    const y = 32;
+    const size = 64;
+    ctx.fillStyle = '#f6f4ee';
     ctx.beginPath();
-    ctx.roundRect(x, y, size, size, size * 0.22);
-    ctx.clip();
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(ic, x, y, size, size);
-    ctx.restore();
-    return await new Promise((r) => c.toBlob((b) => r(b ?? base), 'image/png'));
+    ctx.roundRect(x, y, size, size, 16);
+    ctx.fill();
+    if (ic) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(x + 8, y + 8, size - 16, size - 16, 9);
+      ctx.clip();
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(ic, x + 8, y + 8, size - 16, size - 16);
+      ctx.restore();
+    }
+    const ink = 'rgba(255,255,255,.94)';
+    const sub = 'rgba(255,255,255,.58)';
+    ctx.textBaseline = 'top';
+    ctx.font = '400 12px "JetBrains Mono", monospace';
+    ctx.fillStyle = sub;
+    const tag = 'offline library';
+    ctx.fillText(tag, W - 30 - ctx.measureText(tag).width, y + 4);
+    ctx.fillText('.zim', W - 30 - ctx.measureText('.zim').width, y + 22);
+    // title in a book face
+    ctx.fillStyle = ink;
+    ctx.font = '500 31px "Noto Serif", Georgia, serif';
+    const lines = coverLines(ctx, title, W - 68, 4);
+    let ty = 128;
+    for (const l of lines) {
+      ctx.fillText(l, x, ty);
+      ty += 39;
+    }
+    // a rule, then what is inside
+    ctx.fillStyle = 'rgba(255,255,255,.3)';
+    ctx.fillRect(x, ty + 14, 44, 1.5);
+    ctx.font = '400 12px "JetBrains Mono", monospace';
+    ctx.fillStyle = sub;
+    const facts = [extra?.language?.split(',').slice(0, 3).join(' · '), extra?.count ? `${extra.count.toLocaleString('en')} entries` : ''].filter(Boolean).join('  ·  ');
+    if (facts) ctx.fillText(facts, x, ty + 30);
+    if (author) ctx.fillText(author.slice(0, 32), x, H - 48);
+    ic?.close?.();
+    return await new Promise((res, rej) => c.toBlob((bl) => (bl ? res(bl) : rej(new Error('cover'))), 'image/png'));
   } catch {
-    return base;
+    return generatedCover(title, 'zim', author);
   }
+}
+
+function coverLines(ctx: CanvasRenderingContext2D, text: string, max: number, limit: number) {
+  const out: string[] = [];
+  let line = '';
+  for (const w of text.split(/\s+/)) {
+    const t = line ? line + ' ' + w : w;
+    if (ctx.measureText(t).width > max && line) {
+      out.push(line);
+      line = w;
+    } else line = t;
+  }
+  if (line) out.push(line);
+  if (out.length > limit) {
+    out.length = limit;
+    out[limit - 1] = out[limit - 1].replace(/\s*\S*$/, '') + '…';
+  }
+  return out;
 }
 
 /** Title, maker and cover from inside an archive (used when it is added to the shelf). */
 export async function archiveMeta(z: Zim, fallback: string) {
   const i = await z.info();
   const title = i.title || fallback;
-  return { title, author: i.creator, cover: await zimCover(title, i.icon, i.creator) };
+  return { title, author: i.creator, cover: await zimCover(title, i.icon, i.creator, { language: i.language, count: i.count }) };
 }
 
 /** Articles already taken from an archive, most recently read first. */
