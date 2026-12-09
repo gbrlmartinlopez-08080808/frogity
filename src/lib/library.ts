@@ -165,6 +165,17 @@ export interface Extracted {
 
 /** Title, author, page count and a cover from the file itself (falls back gracefully per format). */
 export async function extractMeta(file: Blob, name: string, kind: DocKind, titleHint?: string): Promise<Extracted> {
+  if (kind === 'zim') {
+    // an archive can be gigabytes: read only its header and metadata
+    try {
+      const [{ Zim }, { archiveMeta }] = await Promise.all([import('./formats/zim'), import('./zimImport')]);
+      const m = await archiveMeta(await Zim.open(file), titleHint ?? titleFromFile(name));
+      return { title: titleHint ?? m.title, author: m.author, cover: m.cover };
+    } catch (e) {
+      console.warn('archive metadata failed', e);
+      return { title: titleHint ?? titleFromFile(name) };
+    }
+  }
   const buf = await file.arrayBuffer();
   let title = titleHint ?? titleFromFile(name);
   let author: string | undefined;

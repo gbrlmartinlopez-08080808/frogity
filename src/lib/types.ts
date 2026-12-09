@@ -15,6 +15,7 @@ export type DocKind =
   | 'audio'
   | 'video'
   | 'scan'
+  | 'zim' // a Kiwix archive (Wikipedia, Gutenberg… offline): opened in place and browsed
   | 'unknown';
 
 export interface DocMeta {
@@ -45,6 +46,8 @@ export interface DocMeta {
   tags?: string[];
   fingerprint?: string;
   pinned?: boolean;
+  /** an article read from a ZIM archive on the shelf: it is kept under that archive, not on the shelf itself */
+  zim?: { archive: string; path: string; ns: string };
   /** For scans: ids of page images. */
   scanPages?: string[];
 }

@@ -1267,6 +1267,13 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
     if (target.closest('a')) {
       const a = target.closest('a')!;
       const href = a.getAttribute('href') ?? '';
+      if (href.startsWith('#zim:')) {
+        // a link to another article of the archive this page came from
+        e.preventDefault();
+        tap('select');
+        if (doc.zim) window.dispatchEvent(new CustomEvent('frogity:zim-link', { detail: { archive: doc.zim.archive, ref: href.slice(5), from: doc.id } }));
+        return;
+      }
       if (href.startsWith('#')) {
         e.preventDefault();
         let el: Element | null = null;

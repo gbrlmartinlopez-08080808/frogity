@@ -109,7 +109,7 @@ const FILTERS: { id: string; label: string; kinds?: string[] }[] = [
   { id: 'all', label: 'all' },
   { id: 'reading', label: 'reading' },
   { id: 'pdf', label: 'pdf', kinds: ['pdf'] },
-  { id: 'books', label: 'books', kinds: ['epub'] },
+  { id: 'books', label: 'books', kinds: ['epub', 'zim'] },
   { id: 'docs', label: 'docs', kinds: ['docx', 'odt', 'rtf', 'markdown', 'text', 'html', 'slides', 'scan'] },
   { id: 'data', label: 'data', kinds: ['sheet', 'code'] },
   { id: 'media', label: 'media', kinds: ['image', 'audio', 'video'] },
@@ -139,7 +139,12 @@ export function Library({
   onSaved?: () => void;
   onInteresting: () => void;
 }) {
-  const docs = useStore((s) => s.docs);
+  const allDocs = useStore((s) => s.docs);
+  // articles read from an archive on the shelf live under that archive, not on the shelf
+  const docs = useMemo(() => {
+    const archives = new Set(allDocs.filter((d) => d.kind === 'zim').map((d) => d.id));
+    return archives.size ? allDocs.filter((d) => !d.zim || !archives.has(d.zim.archive)) : allDocs;
+  }, [allDocs]);
   const [coverFor, setCoverFor] = useState<DocMeta | null>(null);
   const settings = useStore((s) => s.settings);
   const days = useStore((s) => s.days);

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { PixelLoader, Sheet, toast } from '../ui/kit';
 import { Icon } from '../ui/Icon';
 import { tap } from '../lib/native';
+import { useStore } from '../lib/store';
 import type { DocMeta } from '../lib/types';
 import type { Zim, ZimEntry, ZimInfo, ZimSource } from '../lib/formats/zim';
 
@@ -19,9 +20,12 @@ const kindOf = (mime?: string) => (mime === 'application/epub+zip' ? 'epub' : mi
 
 /**
  * A ZIM archive (Kiwix: Wikipedia, Wikisource, Gutenberg, …) opened in place. Nothing is copied: the archive is searched
- * straight from the file, and only the article or book that is picked is added to the shelf.
+ * straight from the file. On the shelf (`archive`), what is read from it is kept under it and its links lead on to other
+ * articles; a file opened only for this visit (`file`) adds the picked article or book to the shelf.
  */
-export function ZimSheet({ file, onClose, onAdded }: { file: ZimFile | null; onClose: () => void; onAdded: (m: DocMeta) => void }) {
+export function ZimSheet({ file, archive, onClose, onAdded }: { file?: ZimFile | null; archive?: DocMeta | null; onClose: () => void; onAdded: (m: DocMeta) => void }) {
+  const docs = useStore((s) => s.docs);
+  const read = archive ? docs.filter((d) => d.zim?.archive === archive.id).sort((a, b) => b.openedAt - a.openedAt).slice(0, 12) : [];
   const zim = useRef<Zim | null>(null);
   const main = useRef<ZimEntry | null>(null);
   const [info, setInfo] = useState<ZimInfo | null>(null);
@@ -34,19 +38,20 @@ export function ZimSheet({ file, onClose, onAdded }: { file: ZimFile | null; onC
   const [busy, setBusy] = useState<string | null>(null);
   const [more, setMore] = useState(false);
 
+  const key = archive?.id ?? file;
   useEffect(() => {
-    if (!file) return;
+    if (!file && !archive) return;
     let live = true;
     let url: string | null = null;
     setInfo(null), setErr(null), setHome([]), setQ(''), setHits(null), setNext(null);
     (async () => {
       const { Zim } = await import('../lib/formats/zim');
-      const z = await Zim.open(file.blob ?? file.source!);
+      const z = archive ? await (await import('../lib/zimImport')).openArchive(archive) : await Zim.open(file!.blob ?? file!.source!);
       const i = await z.info();
       if (!live) return;
       zim.current = z;
       if (i.icon) setIcon((url = URL.createObjectURL(i.icon)));
-      setInfo({ ...i, title: i.title || file.name.replace(/\.zim$/i, '').replace(/_/g, ' ') });
+      setInfo({ ...i, title: i.title || archive?.name || file!.name.replace(/\.zim$/i, '').replace(/_/g, ' ') });
       // start from the archive's own front page: its links are what its makers chose to show first
       const m = await z.mainPage().catch(() => null);
       main.current = m;
@@ -79,7 +84,7 @@ export function ZimSheet({ file, onClose, onAdded }: { file: ZimFile | null; onC
       live = false;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [file]);
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // search as you type, newest query wins
   useEffect(() => {
@@ -117,7 +122,7 @@ export function ZimSheet({ file, onClose, onAdded }: { file: ZimFile | null; onC
       const e = r.entry ?? (r.href && main.current ? await entryForLink(z, main.current, r.href) : null);
       if (!e) throw new Error(tr('That page is not in this archive.'));
       const { importZimEntry } = await import('../lib/zimImport');
-      const m = await importZimEntry(z, e, { title: info?.title, creator: info?.creator });
+      const m = await importZimEntry(z, e, { title: info?.title, creator: info?.creator }, archive?.id);
       onAdded(m);
     } catch (e) {
       console.warn('zim import failed', e);
@@ -127,10 +132,10 @@ export function ZimSheet({ file, onClose, onAdded }: { file: ZimFile | null; onC
     }
   };
 
-  if (!file) return null;
+  if (!file && !archive) return null;
   const rows = hits ?? home;
   return (
-    <Sheet open onClose={onClose} title={tr('Offline library')}>
+    <Sheet open onClose={onClose} title={archive ? archive.name : tr('Offline library')} className="zim-sheet">
       <div className="sheet-body zim">
         {err ? (
           <p className="zim-err">{err}</p>
@@ -148,8 +153,22 @@ export function ZimSheet({ file, onClose, onAdded }: { file: ZimFile | null; onC
               </div>
             </div>
             {info.description && <p className="muted zim-desc">{info.description}</p>}
+            {read.length > 0 && !q && (
+              <>
+                <p className="zim-note mono">{tr('Read from this archive')}</p>
+                <div className="zim-read">
+                  {read.map((d) => (
+                    <button key={d.id} className="zim-row" onClick={() => (tap('select'), onAdded(d))}>
+                      <span className="grow">{d.name}</span>
+                      {d.progress > 0.02 && <span className="zim-kind mono">{Math.round(d.progress * 100)}%</span>}
+                      <Icon name="right" size={16} />
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
             <input className="field" placeholder={tr('Search this archive')} value={q} onChange={(e) => setQ(e.target.value)} autoCapitalize="none" autoCorrect="off" enterKeyHint="search" />
-            <p className="zim-note mono">{hits ? (hits.length ? tr('Tap one to add it to your shelf') : tr('Nothing starts with that')) : tr('From the archive’s front page · tap to add to your shelf')}</p>
+            <p className="zim-note mono">{hits ? (hits.length ? (archive ? tr('Tap one to read it') : tr('Tap one to add it to your shelf')) : tr('Nothing starts with that')) : archive ? tr('From the archive’s front page') : tr('From the archive’s front page · tap to add to your shelf')}</p>
             <div className="zim-list">
               {rows.map((r, i) => (
                 <button key={(r.entry?.index ?? r.href) + ':' + i} className="zim-row" disabled={!!busy} onClick={() => void add(r)}>

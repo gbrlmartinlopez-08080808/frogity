@@ -25,6 +25,7 @@ const EXT: Record<string, DocKind> = {
   odp: 'slides',
   odt: 'odt',
   rtf: 'rtf',
+  zim: 'zim',
   png: 'image',
   jpg: 'image',
   jpeg: 'image',
@@ -114,6 +115,7 @@ export const KIND_LABEL: Record<DocKind, string> = {
   audio: 'audio',
   video: 'video',
   scan: 'scan',
+  zim: 'archive',
   unknown: 'file',
 };
 

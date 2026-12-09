@@ -57,13 +57,14 @@ async function addLinked(f: LinkedFile, folder?: string): Promise<DocMeta | null
 }
 
 /** Pick files with Android's document picker; they are linked, not copied. */
-export async function linkPickedFiles(onZim?: (f: LinkedFile) => void): Promise<DocMeta[]> {
+export async function linkPickedFiles(): Promise<DocMeta[]> {
   const files = await pickFilesNative();
   const out: DocMeta[] = [];
   for (const f of files) {
-    // a Kiwix archive is not a document: it is opened in place and searched (see ZimSheet)
-    if (onZim && /\.zim$/i.test(f.name)) {
-      onZim(f);
+    // picking a file that is already linked opens it again
+    const known = getState().docs.find((d) => d.uri === f.uri);
+    if (known) {
+      out.push(known);
       continue;
     }
     const m = await addLinked(f);
@@ -135,6 +136,16 @@ async function run() {
     const cur = getState().docs.find((x) => x.id === d.id);
     if (!cur || cur.enriched || !cur.uri) continue;
     try {
+      if (cur.kind === 'zim') {
+        // read in place: only the header and metadata, never the whole archive
+        const { openArchive, archiveMeta } = await import('./zimImport');
+        const m = await archiveMeta(await openArchive(cur), cur.name);
+        const coverId = `${cur.id}:cover-${Date.now()}`;
+        await db.put('blobs', coverId, m.cover);
+        if (cur.coverId) await db.del('blobs', cur.coverId);
+        await patchDoc(cur.id, { enriched: true, coverV: COVER_V, coverId, name: cur.name === titleFromFile(cur.fileName) ? m.title : cur.name, author: m.author ?? cur.author });
+        continue;
+      }
       if (cur.size > 80_000_000 || !['pdf', 'epub', 'docx', 'slides', 'image'].includes(cur.kind)) {
         await patchDoc(cur.id, { enriched: true });
         continue;

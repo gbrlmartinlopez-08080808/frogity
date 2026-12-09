@@ -16,6 +16,19 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    v: '8.0.10',
+    date: '2026-12-09',
+    areas: [
+      {
+        dir: 'library',
+        items: [
+          { file: 'archives', what: 'A ZIM archive now stays on your shelf like a book, with its own cover. Open it to search it and to find what you have read from it.' },
+          { file: 'links', what: 'Links in an archive’s articles open the linked article; Back returns to the one before.' },
+        ],
+      },
+    ],
+  },
+  {
     v: '8.0.9',
     date: '2026-12-09',
     areas: [

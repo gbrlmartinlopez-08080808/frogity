@@ -1,9 +1,9 @@
-import { useLang } from './lib/i18n';
+import { tr, useLang } from './lib/i18n';
 import { lazy, useCallback, useEffect, useRef, useState } from 'react';
-import { init, useStore, updateSettings, getState, dayKey, applyFreeze, ackFreeze, streakInfo } from './lib/store';
+import { init, useStore, updateSettings, getState, dayKey, applyFreeze, ackFreeze, streakInfo, patchDoc } from './lib/store';
 import * as db from './lib/db';
 import { importFile, importText, upgradeCovers } from './lib/library';
-import { appIconGet, appIconSet, initBackButton, isNative, listenIncoming, manageSelectionMenu, readIncoming, readUriRange, setStatusBar, tap, widgetUpdate, onWidgetAction } from './lib/native';
+import { appIconGet, appIconSet, initBackButton, isNative, listenIncoming, manageSelectionMenu, readIncoming, setStatusBar, tap, widgetUpdate, onWidgetAction } from './lib/native';
 import { glyphFor } from './lib/glyphs';
 import { linkFolder, linkPickedFiles, rescanAll } from './lib/linked';
 import type { DocMeta } from './lib/types';
@@ -99,6 +99,8 @@ export default function App() {
   }, []);
   const [importing, setImporting] = useState<string | null>(null);
   const [zimFile, setZimFile] = useState<ZimFile | null>(null);
+  // articles opened from an archive (or from a link in another article): Back returns to where the reader came from
+  const backStack = useRef<string[]>([]);
   const [addOpen, setAddOpen] = useState(false);
   const [discover, setDiscover] = useState<false | { q?: string }>(false);
   const [interesting, setInteresting] = useState(false);
@@ -148,10 +150,15 @@ export default function App() {
             continue;
           }
         }
-        // a Kiwix archive (Wikipedia, Gutenberg… offline) can be many gigabytes: it is opened in place and searched,
-        // and only what is picked from it goes on the shelf
+        // a Kiwix archive (Wikipedia, Gutenberg… offline) goes on the shelf like a book; one too big to keep in the
+        // browser is opened for this visit only, and what is picked from it goes on the shelf
         if (/\.zim$/i.test(f.name) || (f.blob.size > 80 && new DataView(await f.blob.slice(0, 4).arrayBuffer()).getUint32(0, true) === 72173914)) {
-          setZimFile(f);
+          if (f.blob.size > 450_000_000) {
+            setZimFile(f);
+            continue;
+          }
+          const m = await importFile(f.blob, /\.zim$/i.test(f.name) ? f.name : f.name + '.zim', { kind: 'zim' });
+          first ??= m;
           continue;
         }
         const m = await importFile(f.blob, f.name);
@@ -167,6 +174,38 @@ export default function App() {
       if (openFirst) setOpenId(first.id);
       else toast(files.length > 1 ? `Added ${files.length} files` : 'Added to your shelf');
     }
+  }, []);
+
+  const closeDoc = useCallback(() => setOpenId(backStack.current.pop() ?? null), []);
+  useEffect(() => {
+    if (!openId) backStack.current = [];
+    const d = openId ? getState().docs.find((x) => x.id === openId) : undefined;
+    if (d?.kind === 'zim') void patchDoc(d.id, { openedAt: Date.now() }, true);
+  }, [openId]);
+
+  // a link in an article from an archive on the shelf: the linked article opens (taken from the archive the first time)
+  useEffect(() => {
+    const go = async (e: Event) => {
+      const { archive, ref, from } = (e as CustomEvent<{ archive: string; ref: string; from?: string }>).detail;
+      const a = getState().docs.find((d) => d.id === archive && d.kind === 'zim');
+      if (!a) return toast(tr('The archive this page came from is no longer on your shelf.'));
+      let name = ref;
+      try { name = decodeURIComponent(ref).split('/').pop()!.replace(/_/g, ' '); } catch {}
+      setImporting(name);
+      try {
+        const { articleFor } = await import('./lib/zimImport');
+        const m = await articleFor(a, ref);
+        if (from && from !== m.id) backStack.current.push(from);
+        tap();
+        setOpenId(m.id);
+      } catch (err) {
+        toast(tr((err as Error).message || 'Couldn’t open that page.'));
+      } finally {
+        setImporting(null);
+      }
+    };
+    window.addEventListener('frogity:zim-link', go);
+    return () => window.removeEventListener('frogity:zim-link', go);
   }, []);
 
   const saveLink = async (url: string) => {
@@ -219,9 +258,7 @@ export default function App() {
   const pickFiles = async () => {
     if (!isNative) return fileIn.current?.click();
     try {
-      const added = await linkPickedFiles((f) =>
-        setZimFile({ name: f.name, source: { size: f.size > 0 ? f.size : Number.MAX_SAFE_INTEGER, read: (pos, len) => readUriRange(f.uri, pos, len) } }),
-      );
+      const added = await linkPickedFiles();
       if (added.length === 1) setOpenId(added[0].id);
       else if (added.length) toast(`Added ${added.length} files — nothing was copied`);
     } catch (e) {
@@ -548,7 +585,18 @@ export default function App() {
         onSample={() => importFile(new Blob([welcome], { type: 'text/markdown' }), 'Welcome to Frogity.md', { title: 'Welcome to Frogity' }).then((m) => setOpenId(m.id))}
       />
       <StatsBubble open={stats} onClose={() => (setStats(false), setReward(null))} reward={reward} onRewardDone={() => {}} />
-      {openDoc && <Reader key={openDoc.id} doc={openDoc} onClose={() => setOpenId(null)} onConvert={(doc, root) => setConvert({ doc, root })} onOpenDoc={setOpenId} />}
+      {openDoc?.kind === 'zim' && (
+        <ZimSheet
+          archive={openDoc}
+          onClose={closeDoc}
+          onAdded={(m) => {
+            tap();
+            backStack.current.push(openDoc.id);
+            setOpenId(m.id);
+          }}
+        />
+      )}
+      {openDoc && openDoc.kind !== 'zim' && <Reader key={openDoc.id} doc={openDoc} onClose={closeDoc} onConvert={(doc, root) => setConvert({ doc, root })} onOpenDoc={setOpenId} />}
       {settings && <Settings open={settings} onClose={() => setSettings(false)} />}
       <Saved open={saved} at={savedAt} onClose={() => setSaved(false)} />
       {aboutOpen && <About open={aboutOpen} onClose={() => setAboutOpen(false)} />}
