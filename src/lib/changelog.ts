@@ -23,7 +23,7 @@ export const RELEASES: Release[] = [
         dir: 'library',
         items: [
           { file: 'kept safe', what: 'Your books, places and saves are kept even if the phone clears the app’s storage while it is closed; you no longer start again from the welcome.' },
-          { file: 'your place', what: 'Your place is saved the moment you put the app away.' },
+          { file: 'your place', what: 'Your exact place is saved the moment you put the app away, even right after a long jump through the book.' },
         ],
       },
       {
@@ -39,6 +39,7 @@ export const RELEASES: Release[] = [
         items: [
           { file: 'selection', what: 'The selection bar is one compact row; the double plus grows it to the sentence, then the paragraph.' },
           { file: 'smoother', what: 'Selecting a word no longer stutters, even in long books or while a dictionary installs.' },
+          { file: 'long e-books', what: 'Very long e-books (a whole Don Quijote or Ulysses in one file) scroll, select and read aloud as smoothly as short ones.' },
           { file: 'menus', what: 'Opening a menu or a sheet closes the selection bar, so the two never overlap.' },
           { file: 'characters', what: 'A smaller colour dot and bigger quotes on each character; the book’s characters show when you open its page from inside the book.' },
         ],
