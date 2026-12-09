@@ -1,6 +1,6 @@
 {
  "v": 4,
- "built": "2026-12-08T15:43:12.104Z",
+ "built": "2026-12-09T01:59:07.244Z",
  "note": "Curated by Frogity; elections from Wikidata, refreshed through the day. Dates can move: check the organisers for the latest.",
  "events": [
   {
@@ -1910,21 +1910,6 @@
   },
   {
    "k": "election",
-   "t": "second round of Brazilian presidential election, 2022",
-   "w": "Brazil",
-   "a": "2026-10-25",
-   "cc": [
-    "br"
-   ],
-   "icon": {
-    "cc": "br"
-   },
-   "level": "national",
-   "wiki": "second round of Brazilian presidential election, 2022",
-   "auto": true
-  },
-  {
-   "k": "election",
    "t": "Brazilian general election",
    "w": "Brazil",
    "a": "2026-10-25",
@@ -1936,6 +1921,21 @@
    },
    "level": "national",
    "wiki": "2026 Brazilian general election",
+   "auto": true
+  },
+  {
+   "k": "election",
+   "t": "second round of Brazilian presidential election, 2022",
+   "w": "Brazil",
+   "a": "2026-10-25",
+   "cc": [
+    "br"
+   ],
+   "icon": {
+    "cc": "br"
+   },
+   "level": "national",
+   "wiki": "second round of Brazilian presidential election, 2022",
    "auto": true
   },
   {
