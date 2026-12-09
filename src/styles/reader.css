@@ -271,17 +271,17 @@
   content-visibility: visible;
 }
 /* the book cut into pieces (see windowing.ts): the pieces far from the screen keep their place by an estimated height and are never laid out or painted */
-.flow.win > .chunk {
+.flow.win .chunk {
   display: flow-root;
 }
-.flow.win > .chunk > :first-child {
+.flow.win .chunk > :first-child {
   margin-top: 0;
 }
-.flow.win > .chunk[data-off] {
+.flow.win .chunk[data-off] {
   content-visibility: hidden;
   contain-intrinsic-block-size: auto var(--h, calc(var(--n, 3000) * var(--ppc, 0.62px)));
 }
-.flow.win > .chunk[data-off]:has(.s.say) {
+.flow.win .chunk[data-off]:has(.s.say) {
   content-visibility: visible;
 }
 .flow figure.lq-math {

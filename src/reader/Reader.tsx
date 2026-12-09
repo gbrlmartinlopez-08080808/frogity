@@ -504,7 +504,7 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
   }, [id, liquid, listen, scroller]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // a long book keeps only the paragraphs around the screen switched on (see windowing.ts): scrolling and jumping stay light
-  const windowed = useRef<Windowed | null>(null);
+  const windowed = useRef<(Windowed & { nested: boolean }) | null>(null);
   useEffect(() => {
     const root = flowRef.current;
     if (!root || !scroller || !flowReady || !liquid || paged || growing) return;
@@ -675,7 +675,7 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
       requestAnimationFrame(() => {
         if (live.current.paged) goPage(scroller, Math.round(v * (pageCount(scroller) - 1)), false);
         // a long book remembers the block itself (the fraction of a layout that is partly estimated would land somewhere else)
-        else if (doc.position?.at != null && windowed.current) windowed.current.goTo(doc.position.at);
+        else if (doc.position?.at != null && windowed.current && !!doc.position.atn === windowed.current.nested) windowed.current.goTo(doc.position.at, doc.position.atdy);
         else scroller.scrollTop = v * (scroller.scrollHeight - scroller.clientHeight);
       });
   }, [flowReady, scroller]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -888,13 +888,15 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
     let markersAt = 0;
     const frame = () => {
       raf = 0;
-      if (windowMoved()) return; // the long book corrected its own layout, keeping the reader's place: nothing to follow
+      // the long book corrected its own layout, keeping the reader's place: not the reader moving (the controls stay as they
+      // are), but where the reader is must still be remembered
+      const moved = windowMoved();
       const st = live.current;
       const flip = st.paged;
       const y = flip ? el.scrollLeft : el.scrollTop;
       const dy = y - lastY.current;
       lastY.current = y;
-      if (!flip) {
+      if (!flip && !moved) {
         // the controls never leave while the position bar is under a finger: it moves the page, and the bar must stay where it is held
         if (scrubbingRef.current) {
           /* stay */
@@ -944,7 +946,7 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
         const s2 = live.current;
         patchDoc(id, {
           progress: s2.isPdf ? (doc.pages ? p / doc.pages : prog) : prog,
-          position: s2.isPdf ? { mode: 'liquid', value: p, pick: pickRef.current } : { mode: 'liquid', value: prog, pick: pickRef.current, ...(windowed.current ? { at: windowed.current.topIndex() } : {}) },
+          position: s2.isPdf ? { mode: 'liquid', value: p, pick: pickRef.current } : { mode: 'liquid', value: prog, pick: pickRef.current, ...(windowed.current ? { at: windowed.current.topIndex(), atdy: Math.round(windowed.current.topDy()), ...(windowed.current.nested ? { atn: true } : {}) } : {}) },
         });
       }, 800);
     };
@@ -1151,7 +1153,7 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
       // only once the text is on screen and back at its place: a book closed while it is still opening keeps the place it had
       if (flowReady && restoredLiquid.current && content?.type === 'flow') {
         const prog = placeNow();
-        patchDoc(id, { progress: prog, position: { mode: 'liquid', value: prog, pick: pickRef.current, ...(windowed.current ? { at: windowed.current.topIndex() } : {}) } });
+        patchDoc(id, { progress: prog, position: { mode: 'liquid', value: prog, pick: pickRef.current, ...(windowed.current ? { at: windowed.current.topIndex(), atdy: Math.round(windowed.current.topDy()), ...(windowed.current.nested ? { atn: true } : {}) } : {}) } });
       }
     } else if (isPdf) patchDoc(id, { position: { mode, value: page, pick: pickRef.current } });
     else if (isDocx && !liquid) patchDoc(id, { progress: progRef.current, position: { mode: 'page', value: progRef.current, pick: pickRef.current } });

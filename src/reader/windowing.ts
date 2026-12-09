@@ -27,8 +27,10 @@ export function flowKids(root: HTMLElement): HTMLElement[] {
 export interface Windowed {
   /** the number of the block at the top of the screen, counted through the whole book */
   topIndex(): number;
+  /** how far the top block sits from the top of the screen (negative when it has partly scrolled away) */
+  topDy(): number;
   /** goes to a block by its number (and stays on it while the layout settles) */
-  goTo(i: number): void;
+  goTo(i: number, dy?: number): void;
   /** switch the pieces around an element on at once (before scrolling to it) */
   reveal(el: Element | null): void;
   /** look again (after the layout changed) */
@@ -36,9 +38,35 @@ export interface Windowed {
   destroy(): void;
 }
 
-export function windowFlow(root: HTMLElement, scroller: HTMLElement, memoKey = ''): Windowed | null {
+/**
+ * The units the book is cut into: its own blocks, in order. A wrapper holding many blocks (an e-book keeps each of its files in a
+ * section, and a long chapter can be one file of thousands of paragraphs) is looked into, so that its paragraphs are cut into
+ * pieces like any others; the pieces of such a part stay inside it. Returned as runs of neighbours that share a parent.
+ */
+function runsOf(root: HTMLElement): HTMLElement[][] {
+  const runs: HTMLElement[][] = [];
+  const wrap = (c: HTMLElement) =>
+    /^(SECTION|ARTICLE|MAIN|DIV)$/.test(c.tagName) && !c.matches(BLOCKS) && !c.classList.contains('pg') && c.querySelectorAll(BLOCKS).length >= PIECE;
+  const walk = (el: HTMLElement) => {
+    let run: HTMLElement[] = [];
+    for (const c of Array.from(el.children) as HTMLElement[]) {
+      if (wrap(c)) {
+        if (run.length) runs.push(run);
+        run = [];
+        walk(c);
+      } else run.push(c);
+    }
+    if (run.length) runs.push(run);
+  };
+  walk(root);
+  return runs;
+}
+
+export function windowFlow(root: HTMLElement, scroller: HTMLElement, memoKey = ''): (Windowed & { nested: boolean }) | null {
   if (root.querySelector('.chunk') || root.querySelectorAll(BLOCKS).length < WINDOW_FROM) return null;
-  const kids = Array.from(root.children) as HTMLElement[];
+  const runs = runsOf(root);
+  const kids = runs.flat();
+  const nested = kids.some((k) => k.parentElement !== root);
   // the child at the top of the screen is the one that must stay put when the book is cut up and the far pieces are switched off
   const t0 = scroller.getBoundingClientRect().top;
   const anchor = kids.find((b) => b.getBoundingClientRect().bottom > t0 + 1) ?? null;
@@ -47,20 +75,24 @@ export function windowFlow(root: HTMLElement, scroller: HTMLElement, memoKey = '
   const pieces: HTMLElement[] = [];
   const chars: number[] = [];
   const starts: number[] = []; // the number of the first block of each piece, counted through the whole book
-  for (let i = 0; i < kids.length; i += PIECE) {
-    const d = document.createElement('div');
-    d.className = 'chunk';
-    starts.push(i);
-    kids[i].before(d);
-    let n = 0;
-    for (const k of kids.slice(i, i + PIECE)) {
-      d.appendChild(k);
-      n += k.tagName === 'FIGURE' || k.tagName === 'TABLE' ? 380 : Math.max(40, (k.textContent ?? '').length);
+  let count = 0;
+  for (const run of runs) {
+    for (let i = 0; i < run.length; i += PIECE) {
+      const d = document.createElement('div');
+      d.className = 'chunk';
+      starts.push(count + i);
+      run[i].before(d);
+      let n = 0;
+      for (const k of run.slice(i, i + PIECE)) {
+        d.appendChild(k);
+        n += k.tagName === 'FIGURE' || k.tagName === 'TABLE' ? 380 : Math.max(40, (k.textContent ?? '').length);
+      }
+      d.style.setProperty('--n', String(n));
+      d.setAttribute('data-off', '');
+      pieces.push(d);
+      chars.push(n);
     }
-    d.style.setProperty('--n', String(n));
-    d.setAttribute('data-off', '');
-    pieces.push(d);
-    chars.push(n);
+    count += run.length;
   }
   root.classList.add('win');
   // the browser's own scroll anchoring would fight the corrections made here
@@ -272,21 +304,29 @@ export function windowFlow(root: HTMLElement, scroller: HTMLElement, memoKey = '
     }
     return a;
   };
+  const topBlock = (): [number, Element | null] => {
+    const t = top();
+    let a = 0;
+    let z = pieces.length - 1;
+    while (a < z) {
+      const m = (a + z) >> 1;
+      if (pieces[m].getBoundingClientRect().bottom > t + 1) z = m;
+      else a = m + 1;
+    }
+    const kidsOf = Array.from(pieces[a].children);
+    const j = kidsOf.findIndex((k) => k.getBoundingClientRect().bottom > t + 1);
+    return [starts[a] + Math.max(0, j), kidsOf[Math.max(0, j)] ?? null];
+  };
   return {
+    nested,
     topIndex() {
-      const t = top();
-      let a = 0;
-      let z = pieces.length - 1;
-      while (a < z) {
-        const m = (a + z) >> 1;
-        if (pieces[m].getBoundingClientRect().bottom > t + 1) z = m;
-        else a = m + 1;
-      }
-      const kidsOf = Array.from(pieces[a].children);
-      const j = kidsOf.findIndex((k) => k.getBoundingClientRect().bottom > t + 1);
-      return starts[a] + Math.max(0, j);
+      return topBlock()[0];
     },
-    goTo(n) {
+    topDy() {
+      const el = topBlock()[1];
+      return el ? el.getBoundingClientRect().top - top() : 0;
+    },
+    goTo(n, dy = 70) {
       const p = pieceOf(n);
       show(p - 2, p + 3);
       const el = pieces[p].children[n - starts[p]] as HTMLElement | undefined;
@@ -294,7 +334,7 @@ export function windowFlow(root: HTMLElement, scroller: HTMLElement, memoKey = '
       let tries = 8;
       const step = () => {
         if (dead) return;
-        const off = el.getBoundingClientRect().top - top() - 70;
+        const off = el.getBoundingClientRect().top - top() - dy;
         if (Math.abs(off) > 1) scroller.scrollTop += off;
         if (tries-- > 0) requestAnimationFrame(step);
         else update();
@@ -316,8 +356,8 @@ export function windowFlow(root: HTMLElement, scroller: HTMLElement, memoKey = '
       scroller.removeEventListener('scroll', kick);
       window.removeEventListener('resize', kick);
       // back to the plain book: every block where it was, the wrappers gone (the block at the top of the screen stays put)
-      const intact = pieces.some((p) => p.parentNode === root);
-      const keep = intact ? flowKids(root).find((b) => b.getBoundingClientRect().bottom > top() + 1) : null;
+      const intact = pieces.some((p) => root.contains(p));
+      const keep = intact ? kids.find((b) => root.contains(b) && b.getBoundingClientRect().bottom > top() + 1) : null;
       const dy = keep ? keep.getBoundingClientRect().top - top() : 0;
       for (const p of pieces) {
         p.removeAttribute('data-off');
