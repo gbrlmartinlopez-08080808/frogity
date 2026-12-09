@@ -266,9 +266,11 @@ export function ListenBar({ root, scroller, startAt, onPlaying, docId, title = '
     const letters = (t.match(/\p{L}/gu) ?? []).length;
     // a heading is always said, even a lone "I" or "12" (a chapter number)
     if (heading) return letters + (t.match(/\p{N}/gu) ?? []).length >= 1;
-    // rows of numbers and formulas are skipped; punctuation and dashes do not count against a line ("I'm a—I'm a—")
-    const other = (t.match(/[\p{N}\p{Sm}=+*/^_<>|\\]/gu) ?? []).length;
-    return letters >= 1 && (t.length < 14 || letters / (letters + other) > 0.5);
+    // a number or a formula on its own line is said ("40 000 000", "V² = 2gr"); only rows of symbols are skipped
+    // (rules, borders); punctuation and dashes do not count against a line ("I'm a—I'm a—")
+    const words = letters + (t.match(/\p{N}/gu) ?? []).length;
+    const other = (t.match(/[\p{Sm}=+*/^_<>|\\~#]/gu) ?? []).length;
+    return words >= 1 && (t.length < 14 || words / (words + other) > 0.5);
   };
 
   type Chunk = NonNullable<ReturnType<typeof buildChunk>> & { off?: number };

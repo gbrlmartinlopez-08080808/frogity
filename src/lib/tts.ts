@@ -74,7 +74,7 @@ export function speechText(raw: string, lang = 'en'): string {
     .replace(/\[\s*\d+(?:\s*[,–-]\s*\d+)*\s*\]/g, '')
     .replace(/\(\s*(?:[A-Z][\p{L}'’.\- ]+(?:,| and | & )[^()]{0,60}?\d{4}[a-z]?;?\s*)+\)/gu, '')
     .replace(/[(\[]\s*[\p{Lu}][\p{L}'’\-]+(?:\s+(?:and|&|y|et|und|e)\s+[\p{Lu}][\p{L}'’\-]+|\s+et al\.?)?,?\s*(?:19|20)\d{2}[a-z]?(?:\s*[,;:]\s*(?:pp?\.\s*)?[\d–-]+|\s*;\s*[^()\[\]]{0,50}?(?:19|20)\d{2}[a-z]?)*\s*[)\]]/gu, '') // (Smith 2020; Lee et al., 2019, p. 4)
-    .replace(/[(\[]\s*\d{1,3}(?:\s*[,–-]\s*\d{1,3})*\s*[)\]](?=[\s.,;:]|$)/g, '') // (12) [3–5] reference numbers
+    .replace(/(?<![)\]\d])[(\[]\s*\d{1,3}(?:\s*[,–-]\s*\d{1,3})*\s*[)\]](?=[\s.,;:]|$)(?!\s*\d)/g, '') // (12) [3–5] reference numbers
     .replace(/(?<!\d)([.,;:!?”"’')])\^?\d{1,3}(?=\s+\p{Lu}|\s*$)/gu, '$1') // a footnote number stuck to the word before it (not "3.0")
     .replace(/https?:\/\/\S+|www\.\S+/g, 'link')
     .replace(/\b[\w.+-]+@[\w-]+\.[\w.-]+\b/g, 'email address')
@@ -93,6 +93,8 @@ export function speechText(raw: string, lang = 'en'): string {
     .replace(/\s&\s/g, lang === 'en' ? ' and ' : lang === 'es' || lang === 'it' ? ' y ' : lang === 'fr' ? ' et ' : lang === 'de' ? ' und ' : lang === 'pt' ? ' e ' : ' & ')
     .replace(/(\d)\s?°\s?([CF])\b/g, (_, n, u) => `${n} degrees ${u === 'C' ? 'Celsius' : 'Fahrenheit'}`)
     .replace(/[“”«»„]/g, '"')
+    .replace(/(?<=[\p{N}^)]|\b\p{L}\d?)\s[–−]\s(?=[\p{N}(]|\p{L}\d?\b)/gu, (m, _at, all: string) => (/[=^]/.test(all) ? (lang === 'fr' ? ' moins ' : lang === 'es' ? ' menos ' : ' minus ') : m)) // "V^2 – V0^2" in a formula; "pages 10 – 20" stays a range
+    .replace(/(?<=\d)\s?–\s?(?=\d)/g, lang === 'fr' ? ' à ' : lang === 'es' ? ' a ' : ' to ') // "pages 10–20", "1914 – 1918"
     .replace(/\s[—–]\s/g, ', ')
     .replace(/(\p{L})\/(\p{L})/gu, '$1 $2');
   if (lang === 'en') for (const [re, to] of ABBR_EN) t = t.replace(re, to);

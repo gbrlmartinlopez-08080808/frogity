@@ -16,6 +16,36 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    v: '8.0.12',
+    date: '2026-12-09',
+    areas: [
+      {
+        dir: 'library',
+        items: [
+          { file: 'kept safe', what: 'Your books, places and saves are kept even if the phone clears the app’s storage while it is closed; you no longer start again from the welcome.' },
+          { file: 'your place', what: 'Your place is saved the moment you put the app away.' },
+        ],
+      },
+      {
+        dir: 'listening',
+        items: [
+          { file: 'nothing skipped', what: 'Tested on whole books in English, Spanish and French: every sentence is read, including headings, short lines of dialogue, numbers on their own line and very long sentences.' },
+          { file: 'cleaner speech', what: 'Lines of dashes, table borders, _underscores_ and S P A C E D titles are no longer read out; decimals, French quotes and ranges like “10–20” are.' },
+          { file: 'highlight', what: 'With voices that do not report each word, the highlight now learns the voice’s pace and keeps up with it.' },
+        ],
+      },
+      {
+        dir: 'reading',
+        items: [
+          { file: 'selection', what: 'The selection bar is one compact row; the double plus grows it to the sentence, then the paragraph.' },
+          { file: 'smoother', what: 'Selecting a word no longer stutters, even in long books or while a dictionary installs.' },
+          { file: 'menus', what: 'Opening a menu or a sheet closes the selection bar, so the two never overlap.' },
+          { file: 'characters', what: 'A smaller colour dot and bigger quotes on each character; the book’s characters show when you open its page from inside the book.' },
+        ],
+      },
+    ],
+  },
+  {
     v: '8.0.11',
     date: '2026-12-09',
     areas: [
