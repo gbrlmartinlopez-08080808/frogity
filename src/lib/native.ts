@@ -36,6 +36,7 @@ interface IncomingPlugin {
   pickFolder(): Promise<{ uri?: string; name?: string }>;
   listFolder(o: { uri: string }): Promise<{ files: LinkedFile[] }>;
   readUri(o: { uri: string; name: string }): Promise<{ path: string }>;
+  readRange(o: { uri: string; pos: number; len: number }): Promise<{ data: string }>;
   setNativeSelectionMenu(o: { enabled: boolean }): Promise<void>;
   getPending(): Promise<{ files: IncomingFile[] }>;
   addListener(event: 'file', cb: (f: { files: IncomingFile[] }) => void): Promise<PluginListenerHandle>;
@@ -51,6 +52,15 @@ export async function readUriBlob(uri: string, name: string, mime: string): Prom
   if (!res.ok) throw new Error('Couldn’t open that file — it may have been moved or deleted.');
   const b = await res.blob();
   return new Blob([b], { type: mime || b.type });
+}
+
+/** A few bytes of a picked file, read in place (for archives too big to copy). */
+export async function readUriRange(uri: string, pos: number, len: number): Promise<Uint8Array> {
+  const { data } = await Incoming.readRange({ uri, pos, len });
+  const bin = atob(data);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
 }
 
 /** Android's own Copy / Select-all popup: off while reading (we show our own menu), on inside text boxes. */

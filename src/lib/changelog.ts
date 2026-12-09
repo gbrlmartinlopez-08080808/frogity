@@ -16,6 +16,18 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    v: '8.0.8',
+    date: '2026-12-09',
+    areas: [
+      {
+        dir: 'library',
+        items: [
+          { file: 'zim archives', what: 'Open Kiwix ZIM archives — Wikipedia, Wikisource, Project Gutenberg and more, offline. Search the archive and add any article or book to your shelf; the archive itself is read in place, never copied.' },
+        ],
+      },
+    ],
+  },
+  {
     v: '8.0.7',
     date: '2026-12-05',
     areas: [

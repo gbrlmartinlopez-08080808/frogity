@@ -80,6 +80,11 @@ export function AddSheet({
                 <Pixel name="book" size={16} />
               </span>{tr("Find free books")}<span className="r">{tr("classics · papers · pdfs")}</span>
             </button>
+            <button className="action" onClick={() => (onClose(), onFiles())}>
+              <span className="ic">
+                <Pixel name="stack" size={16} />
+              </span>{tr("Offline library (.zim)")}<span className="r">{tr("Kiwix · Wikipedia offline")}</span>
+            </button>
             <button className="action" onClick={() => setMode('link')}>
               <span className="ic">
                 <Icon name="globe" size={20} />

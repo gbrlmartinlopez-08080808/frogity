@@ -57,10 +57,15 @@ async function addLinked(f: LinkedFile, folder?: string): Promise<DocMeta | null
 }
 
 /** Pick files with Android's document picker; they are linked, not copied. */
-export async function linkPickedFiles(): Promise<DocMeta[]> {
+export async function linkPickedFiles(onZim?: (f: LinkedFile) => void): Promise<DocMeta[]> {
   const files = await pickFilesNative();
   const out: DocMeta[] = [];
   for (const f of files) {
+    // a Kiwix archive is not a document: it is opened in place and searched (see ZimSheet)
+    if (onZim && /\.zim$/i.test(f.name)) {
+      onZim(f);
+      continue;
+    }
     const m = await addLinked(f);
     if (m) out.push(m);
   }

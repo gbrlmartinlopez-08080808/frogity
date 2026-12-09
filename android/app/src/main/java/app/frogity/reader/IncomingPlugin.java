@@ -20,7 +20,16 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
+import android.os.ParcelFileDescriptor;
+import android.util.Base64;
+
 import java.io.File;
+import java.io.FileInputStream;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
+import java.util.Arrays;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -248,6 +257,56 @@ public class IncomingPlugin extends Plugin {
                 call.reject(e.getMessage() != null ? e.getMessage() : "Couldn't open the file.");
             }
         }).start();
+    }
+
+    // ZIM archives (Kiwix) can be many gigabytes: they are read in place, a few bytes at a time, never copied
+    private final ExecutorService rangeExec = Executors.newSingleThreadExecutor();
+    private String rangeUri;
+    private ParcelFileDescriptor rangePfd;
+    private FileChannel rangeCh;
+
+    private void closeRange() {
+        try { if (rangeCh != null) rangeCh.close(); } catch (Exception ignored) {}
+        try { if (rangePfd != null) rangePfd.close(); } catch (Exception ignored) {}
+        rangeCh = null;
+        rangePfd = null;
+        rangeUri = null;
+    }
+
+    /** Reads len bytes at pos from a picked file (content URI) without copying the file; returns base64. */
+    @PluginMethod
+    public void readRange(final PluginCall call) {
+        final String uriStr = call.getString("uri");
+        final Double posD = call.getDouble("pos");
+        final Integer lenI = call.getInt("len");
+        if (uriStr == null || posD == null || lenI == null || lenI < 0 || lenI > 64 * 1024 * 1024) {
+            call.reject("bad range");
+            return;
+        }
+        rangeExec.execute(() -> {
+            try {
+                if (rangeCh == null || !uriStr.equals(rangeUri)) {
+                    closeRange();
+                    rangePfd = getContext().getContentResolver().openFileDescriptor(Uri.parse(uriStr), "r");
+                    if (rangePfd == null) throw new IllegalStateException("The file can no longer be opened.");
+                    rangeCh = new FileInputStream(rangePfd.getFileDescriptor()).getChannel();
+                    rangeUri = uriStr;
+                }
+                ByteBuffer bb = ByteBuffer.allocate(lenI);
+                long p = posD.longValue();
+                while (bb.hasRemaining()) {
+                    int n = rangeCh.read(bb, p);
+                    if (n <= 0) break;
+                    p += n;
+                }
+                JSObject r = new JSObject();
+                r.put("data", Base64.encodeToString(Arrays.copyOf(bb.array(), bb.position()), Base64.NO_WRAP));
+                call.resolve(r);
+            } catch (Exception e) {
+                closeRange();
+                call.reject(e.getMessage() != null ? e.getMessage() : "Couldn't read the file.");
+            }
+        });
     }
 
     /** Switch Android's own text-selection popup on or off (off while reading, on inside text boxes). */

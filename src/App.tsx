@@ -3,7 +3,7 @@ import { lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { init, useStore, updateSettings, getState, dayKey, applyFreeze, ackFreeze, streakInfo } from './lib/store';
 import * as db from './lib/db';
 import { importFile, importText, upgradeCovers } from './lib/library';
-import { appIconGet, appIconSet, initBackButton, isNative, listenIncoming, manageSelectionMenu, readIncoming, setStatusBar, tap, widgetUpdate, onWidgetAction } from './lib/native';
+import { appIconGet, appIconSet, initBackButton, isNative, listenIncoming, manageSelectionMenu, readIncoming, readUriRange, setStatusBar, tap, widgetUpdate, onWidgetAction } from './lib/native';
 import { glyphFor } from './lib/glyphs';
 import { linkFolder, linkPickedFiles, rescanAll } from './lib/linked';
 import type { DocMeta } from './lib/types';
@@ -28,6 +28,7 @@ import { Tour } from './screens/Tour';
 import { initWorkNotice, liquidReady } from './lib/workNotice';
 import { WeekAward, weekAwardDue } from './screens/WeekAward';
 import { WhatsNew } from './screens/WhatsNew';
+import { ZimSheet, type ZimFile } from './screens/ZimSheet';
 import { markVersionSeen, shouldShowWhatsNew } from './lib/changelog';
 import { Onboarding, type Finish } from './screens/Onboarding';
 const ConvertSheet = lazy(() => import('./screens/Convert').then(m => ({ default: m.ConvertSheet })));
@@ -97,6 +98,7 @@ export default function App() {
     return () => window.removeEventListener('frogity:about', f);
   }, []);
   const [importing, setImporting] = useState<string | null>(null);
+  const [zimFile, setZimFile] = useState<ZimFile | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [discover, setDiscover] = useState<false | { q?: string }>(false);
   const [interesting, setInteresting] = useState(false);
@@ -145,6 +147,12 @@ export default function App() {
             first ??= m;
             continue;
           }
+        }
+        // a Kiwix archive (Wikipedia, Gutenberg… offline) can be many gigabytes: it is opened in place and searched,
+        // and only what is picked from it goes on the shelf
+        if (/\.zim$/i.test(f.name) || (f.blob.size > 80 && new DataView(await f.blob.slice(0, 4).arrayBuffer()).getUint32(0, true) === 72173914)) {
+          setZimFile(f);
+          continue;
         }
         const m = await importFile(f.blob, f.name);
         first ??= m;
@@ -211,7 +219,9 @@ export default function App() {
   const pickFiles = async () => {
     if (!isNative) return fileIn.current?.click();
     try {
-      const added = await linkPickedFiles();
+      const added = await linkPickedFiles((f) =>
+        setZimFile({ name: f.name, source: { size: f.size > 0 ? f.size : Number.MAX_SAFE_INTEGER, read: (pos, len) => readUriRange(f.uri, pos, len) } }),
+      );
       if (added.length === 1) setOpenId(added[0].id);
       else if (added.length) toast(`Added ${added.length} files — nothing was copied`);
     } catch (e) {
@@ -587,6 +597,15 @@ export default function App() {
       {discover && <Discover initial={discover.q} onClose={() => setDiscover(false)} onOpen={setOpenId} />}
       <JobsHost />
       <WhatsNew open={whatsNew} onClose={() => setWhatsNew(false)} />
+      <ZimSheet
+        file={zimFile}
+        onClose={() => setZimFile(null)}
+        onAdded={(m) => {
+          tap();
+          setZimFile(null);
+          setOpenId(m.id);
+        }}
+      />
       <WeekAward open={weekCard && !whatsNew} onClose={() => setWeekCard(false)} />
       <Toasts />
       <input
