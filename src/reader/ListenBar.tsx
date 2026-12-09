@@ -70,6 +70,9 @@ export function ListenBar({ root, scroller, startAt, onPlaying, docId, title = '
   const lang = useRef('en-US');
   const idxRef = useRef(0);
   idxRef.current = idx;
+  /** where reading can safely start again: the phone's voice may be followed at a guessed pace (the highlight runs ahead of
+   * what was really said), so a restart goes back to the last sentence the engine itself confirmed */
+  const resumeRef = useRef<number | null>(null);
   const wordsAll = useRef(0); // the words in the whole book, counted once (not on every render)
   const refs = useRef<[number, number][]>([]); // reference lists, notes and footnotes: not read aloud
   const opts = useRef(settings);
@@ -561,6 +564,7 @@ export function ListenBar({ root, scroller, startAt, onPlaying, docId, title = '
       let heard = false;
       const t0 = Date.now();
       show(0);
+      resumeRef.current = ch.parts[0].i;
       setBusy(false);
       const s = opts.current;
       const so = { rate: s.ttsRate, pitch: s.ttsPitch, voice: voiceOff ? undefined : chosen ?? bestRef.current, lang: lang.current };
@@ -588,6 +592,7 @@ export function ListenBar({ root, scroller, startAt, onPlaying, docId, title = '
         last = Date.now();
         move(ci);
         while (said + 1 < ch.parts.length && ch.parts[said + 1].at <= ci) said++;
+        resumeRef.current = ch.parts[said].i;
       });
       // engines that report no word positions: the highlight moves at the speaking pace, and the next piece is queued a moment in
       const expected = (ch.text.length / cps) * 1000;
@@ -684,6 +689,7 @@ export function ListenBar({ root, scroller, startAt, onPlaying, docId, title = '
       stopSpeaking();
       sharedEngine.cancel();
       const my = ++token.current;
+      resumeRef.current = null;
       setPlaying(true);
       onPlaying(true);
       void maybeAskBattery();
@@ -782,7 +788,7 @@ export function ListenBar({ root, scroller, startAt, onPlaying, docId, title = '
       console.warn(`[listen] no progress for ${Math.round(allowed / 1000)} s — starting again (${rs.length})`);
       // a natural voice that keeps stalling: the phone's voice reads the rest of this listen (and the reader is told)
       if (rs.length >= 3 && isNeural(resolveVoice()) && !fellBack.current) fallBack('stopped');
-      void run(idxRef.current);
+      void run(resumeRef.current ?? idxRef.current);
     }, 2500);
     return () => clearInterval(iv);
   }, [playing, root, run]); // eslint-disable-line react-hooks/exhaustive-deps

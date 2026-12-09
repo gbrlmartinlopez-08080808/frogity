@@ -179,6 +179,8 @@ interface DocCtx {
   furniture?: Set<string>;
   /** where the page numbers are printed: 'top', 'bottom' */
   pageNumbers?: Set<string>;
+  /** the words met so far, to tell a word broken at a line's end ("edi- tion") from one that has a hyphen ("peut- être") */
+  words?: Set<string>;
 }
 
 const CP1252_HIGH = '€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008DŽ\u008F\u0090‘’“”•–—˜™š›œ\u009DžŸ';
@@ -1654,7 +1656,10 @@ async function processPage(page: PDFPageProxy, pageNo: number, ctx: DocCtx): Pro
       pendingSec = false;
     } else if (para) {
       // de-hyphenate
-      if (/\p{L}-$/u.test(para.html) && /^\p{Ll}/u.test(plain)) para.html = para.html.slice(0, -1) + textHtml;
+      // (also across a change of style: "<i>Positive Think-</i>" + "<i>ing</i>" is "Thinking")
+      // (whether the hyphen stays is settled once the whole page's words are known: see `unbreak`)
+      const hy = BROKEN.exec(para.html);
+      if (hy && /^\p{Ll}/u.test(plain)) para.html = para.html.slice(0, hy.index) + hy[1] + BREAK + hy[2] + textHtml;
       else para.html += ' ' + textHtml;
       para.lastRow = r;
       para.col = e.col;
@@ -1673,6 +1678,7 @@ async function processPage(page: PDFPageProxy, pageNo: number, ctx: DocCtx): Pro
     if (b.t === 'h' && t.length > 110 && !(/^\d{1,2}(\.\d{1,2}){1,3}\.?\s+\p{Lu}/u.test(t) && t.length < 400)) blocks[k] = { t: 'p', html: b.html, page: b.page };
   }
   tidyBlocks(blocks);
+  unbreak(blocks, ctx);
 
   // Mark first paragraph as a possible continuation of the previous page.
   const first = blocks.find((b) => b.t === 'p' || b.t === 'h' || b.t === 'img' || b.t === 'li');
@@ -1686,6 +1692,40 @@ async function processPage(page: PDFPageProxy, pageNo: number, ctx: DocCtx): Pro
 }
 
 // ---------- helpers ----------
+
+/** a line that ends in a hyphen after a letter, past any closing tags on either side of it ("con</span>-", "<i>Think</i>-") */
+const BROKEN = /(?<=\p{L})((?:<\/[a-z]+>)*)-((?:<\/[a-z]+>)*)\s*$/u;
+/** where a line ended in a hyphen, until `unbreak` decides whether it stays */
+const BREAK = '\uE000';
+/** words that follow a hyphen left hanging on purpose ("health- and safety-related", "pre- ou post-opératoire") */
+const SUSPENDED = new Set(['and', 'or', 'nor', 'to', 'et', 'ou', 'ni', 'y', 'o', 'e', 'u', 'und', 'oder']);
+/**
+ * Settles each hyphen that ended a line: a word broken in two is joined again ("edi-" "tion" → "edition"), a word written with a
+ * hyphen keeps it ("peut-" "être" → "peut-être", "quatre-vingt-" "quatrième"), judged by the words met in the book so far.
+ */
+function unbreak(blocks: LBlock[], ctx: DocCtx) {
+  const words = (ctx.words ??= new Set());
+  const texts = blocks.filter((b): b is LBlock & { html: string } => 'html' in b && typeof b.html === 'string');
+  // (some books carry their old line breaks inside the line: "quelques- uns de ses enfants")
+  for (const b of texts) if (b.t === 'p' || b.t === 'li') b.html = b.html.replace(/(?<=\p{L})- (?=\p{Ll})/gu, BREAK);
+  for (const b of texts)
+    for (const w of plainOf(b.html).toLowerCase().split(/[^\p{L}\p{M}\-'’\uE000]+/u)) {
+      if (!w || w.includes(BREAK)) continue;
+      words.add(w);
+      if (w.includes('-')) for (const part of w.split('-')) if (part) words.add(part);
+    }
+  for (const b of texts) {
+    if (!b.html.includes(BREAK)) continue;
+    b.html = b.html.replace(/\uE000/g, (_m, at: number, html: string) => {
+      const left = (/(\p{L}+)(?:<[^>]+>)*$/u.exec(html.slice(0, at))?.[1] ?? '').toLowerCase();
+      const right = (/^(?:<[^>]+>)*(\p{L}+)/u.exec(html.slice(at + 1))?.[1] ?? '').toLowerCase();
+      if (SUSPENDED.has(right)) return '- ';
+      if (words.has(`${left}-${right}`)) return '-';
+      if (words.has(left + right)) return '';
+      return left.length > 1 && right.length > 1 && words.has(left) && words.has(right) && !/^(s|es|ed|ing|ly|tion|ment)$/.test(right) ? '-' : '';
+    });
+  }
+}
 
 const plainOf = (h: string) => h.replace(/<[^>]+>/g, '').replace(/\u0001\w+\u0001/g, ' x ').replace(/&[a-z]+;/g, ' ').replace(/\s+/g, ' ').trim();
 const ENDS = /[.!?:;"”»)\]…]$/;
@@ -1728,7 +1768,8 @@ function tidyBlocks(blocks: LBlock[]) {
     if (ENDS.test(at) && !url && !address) continue;
     if (a.t === 'h' && (/^(\d{1,2}(\.\d{1,2}){0,3}\.?|[IVXLC]{1,6}\.)\s/.test(at) || at.split(' ').length < 4)) continue;
     if (j === k - 1) {
-      const joined = url ? a.html.replace(/\s+$/, '') + b.html : /\p{L}-$/u.test(at) ? a.html.replace(/-\s*$/, '') + b.html : a.html + ' ' + b.html;
+      const hy = BROKEN.exec(a.html.replace(/\s+$/, ''));
+      const joined = url ? a.html.replace(/\s+$/, '') + b.html : hy ? a.html.slice(0, hy.index) + hy[1] + BREAK + hy[2] + b.html : a.html + ' ' + b.html;
       blocks[j] = a.t === 'li' ? { t: 'li', html: joined, page: a.page } : { t: 'p', html: joined, page: a.page, ...(a.t === 'p' && a.cont ? { cont: true } : {}), ...(a.sec ? { sec: true } : {}) };
       blocks.splice(k, 1);
       k--;

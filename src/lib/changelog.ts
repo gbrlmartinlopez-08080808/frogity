@@ -41,6 +41,7 @@ export const RELEASES: Release[] = [
           { file: 'selection', what: 'The selection bar is one compact row; the double plus grows it to the sentence, then the paragraph.' },
           { file: 'smoother', what: 'Selecting a word no longer stutters, even in long books or while a dictionary installs.' },
           { file: 'long e-books', what: 'Very long e-books (a whole Don Quijote or Ulysses in one file) scroll, select and read aloud as smoothly as short ones.' },
+          { file: 'pdf words', what: 'In Liquid mode, words a PDF broke at the end of a line are whole again ("edi- tion" is "edition"), while words written with a hyphen keep it ("peut-être").' },
           { file: 'menus', what: 'Opening a menu or a sheet closes the selection bar, so the two never overlap.' },
           { file: 'characters', what: 'A smaller colour dot and bigger quotes on each character; the book’s characters show when you open its page from inside the book.' },
         ],
