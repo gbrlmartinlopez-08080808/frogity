@@ -824,6 +824,30 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
   // ---------------------------------------------------------------- progress + chrome on scroll
   // One rAF-throttled listener; the progress bar is moved directly so scrolling never re-renders the reader.
   const saveT = useRef(0);
+  /** the place is saved a moment after scrolling stops, and at once when the app is put away or closed (it may be killed then) */
+  const pendingSave = useRef<(() => void) | null>(null);
+  const later = (f: () => void, ms: number) => {
+    pendingSave.current = f;
+    return window.setTimeout(() => {
+      pendingSave.current = null;
+      f();
+    }, ms);
+  };
+  useEffect(() => {
+    const gone = () => {
+      const f = pendingSave.current;
+      pendingSave.current = null;
+      clearTimeout(saveT.current);
+      f?.();
+    };
+    const now = () => document.visibilityState === 'hidden' && gone();
+    document.addEventListener('visibilitychange', now);
+    window.addEventListener('pagehide', gone);
+    return () => {
+      document.removeEventListener('visibilitychange', now);
+      window.removeEventListener('pagehide', gone);
+    };
+  }, []);
   const lastY = useRef(0);
   const barRef = useRef<HTMLDivElement>(null);
   const progRef = useRef(doc.progress);
@@ -850,7 +874,7 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
     (p: number) => {
       setPage(p);
       clearTimeout(saveT.current);
-      saveT.current = window.setTimeout(() => patchDoc(id, { progress: progRef.current, position: { mode: 'page', value: p, pick: pickRef.current } }), 700);
+      saveT.current = later(() => patchDoc(id, { progress: progRef.current, position: { mode: 'page', value: p, pick: pickRef.current } }), 700);
     },
     [id],
   );
@@ -916,7 +940,7 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
         }
       }
       clearTimeout(saveT.current);
-      saveT.current = window.setTimeout(() => {
+      saveT.current = later(() => {
         const s2 = live.current;
         patchDoc(id, {
           progress: s2.isPdf ? (doc.pages ? p / doc.pages : prog) : prog,
@@ -1120,6 +1144,7 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
 
   const close = () => {
     clearTimeout(saveT.current);
+    pendingSave.current = null;
     if ((liveDoc.current.readMs ?? 0) >= AUTO_MARK_MS) autoMark.current();
     if (scroller && liquid && !isPdf) {
       // only once the text is on screen and back at its place: a book closed while it is still opening keeps the place it had
@@ -1466,7 +1491,7 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
     if (paged) return toast('Listen works with scrolling, not turning pages');
     const sel = window.getSelection();
     if (!root || !sel?.rangeCount) return;
-    wrapSentences(root);
+    wrapSentences(root, readingLang(id, () => root.textContent ?? '').slice(0, 2));
     let node: Node | null = sel.getRangeAt(0).startContainer;
     let s: HTMLElement | null = null;
     while (node && node !== root) {

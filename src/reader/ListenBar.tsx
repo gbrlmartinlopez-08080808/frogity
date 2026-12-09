@@ -78,12 +78,13 @@ export function ListenBar({ root, scroller, startAt, onPlaying, docId, title = '
   // prepare sentences
   useEffect(() => {
     if (!root) return;
-    const n = wrapSentences(root);
+    const forced = localStorage.getItem('lang:' + docId);
+    const found = bookLang(docId, () => root.textContent ?? '');
+    // sentences are found by the book's own language rules (abbreviations, quotes, dialogue dashes)
+    const n = wrapSentences(root, found.slice(0, 2));
     wordsAll.current = (root.textContent?.match(/\S+/g) ?? []).length;
     setTotal(n);
     refs.current = referenceRanges(root, n);
-    const forced = localStorage.getItem('lang:' + docId);
-    const found = bookLang(docId, () => root.textContent ?? '');
     lang.current = found;
     setLangTag(found);
     setLangAuto(!forced || forced === 'auto');
@@ -197,7 +198,7 @@ export function ListenBar({ root, scroller, startAt, onPlaying, docId, title = '
       const raw = i === from && offset > 0 ? sentenceRaw(root, i).slice(offset) : sentenceText(root, i);
       if (isReferenceLine(raw.trim())) continue;
       let t = speechText(raw, lang.current.slice(0, 2));
-      if (!t || !speakable(t)) continue;
+      if (!t || !speakable(t, /^H\d$/.test(blockOf(i)?.tagName ?? ''))) continue;
       if (!/[.!?…:;,"”’)\]]$/.test(t)) t += '.'; // a heading or list line: a breath before the next one
       if (text && text.length + t.length > target * 1.35) break;
       parts.push({ i, at: text ? text.length + 1 : 0, w: t.length });
@@ -261,9 +262,40 @@ export function ListenBar({ root, scroller, startAt, onPlaying, docId, title = '
   };
 
   /** Skips what is not worth hearing: rows of numbers, formulas, table cells. */
-  const speakable = (t: string) => {
+  const speakable = (t: string, heading = false) => {
     const letters = (t.match(/\p{L}/gu) ?? []).length;
-    return letters >= 2 && (t.length < 14 || letters / t.length > 0.45);
+    // a heading is always said, even a lone "I" or "12" (a chapter number)
+    if (heading) return letters + (t.match(/\p{N}/gu) ?? []).length >= 1;
+    // rows of numbers and formulas are skipped; punctuation and dashes do not count against a line ("I'm a—I'm a—")
+    const other = (t.match(/[\p{N}\p{Sm}=+*/^_<>|\\]/gu) ?? []).length;
+    return letters >= 1 && (t.length < 14 || letters / (letters + other) > 0.5);
+  };
+
+  type Chunk = NonNullable<ReturnType<typeof buildChunk>> & { off?: number };
+  /**
+   * A sentence too long to hand to the voice at once (some run for a page or more, and the phone's voice refuses very long
+   * text) is said in parts, each cut where a reader would breathe: at a full stop or semicolon inside it, a dash, a comma, and
+   * only if there is none of those, between two words. The next part starts exactly where this one ended (`off`).
+   */
+  const splitLong = (ch: Chunk | null, at: number, off: number, max: number): Chunk | null => {
+    if (!ch || !root || ch.parts.length > 1 || ch.text.length <= max) return ch;
+    const first = ch.parts[0];
+    const startOff = first.i === at ? off : 0;
+    const raw = sentenceRaw(root, first.i).slice(startOff);
+    const lim = Math.min(max, Math.round(raw.length * 0.75));
+    const lo = Math.round(lim * 0.35);
+    const win = raw.slice(lo, lim);
+    const last = (re: RegExp) => {
+      let k = -1;
+      for (const m of win.matchAll(re)) k = (m.index ?? 0) + m[0].length;
+      return k;
+    };
+    const k = [last(/[.;:!?…]["”’»)\]]*\s+/g), last(/\s?[—–]\s+/g), last(/,\s+/g), last(/\s+/g)].find((x) => x > 0);
+    if (k === undefined) return ch;
+    const cut = lo + k;
+    const head = speechText(raw.slice(0, cut), lang.current.slice(0, 2));
+    if (!head) return ch;
+    return { text: head, parts: [{ i: first.i, at: 0, w: head.length }], next: first.i, off: startOff + cut };
   };
 
   /**
@@ -394,29 +426,12 @@ export function ListenBar({ root, scroller, startAt, onPlaying, docId, title = '
     };
     /**
      * The next piece: whole sentences, always. A voice given half a sentence ends it as if it were the end (its tone falls,
-     * then starts again high), which is what made the voice sound strange. Only a very long sentence is divided, and then
-     * at a semicolon, colon or comma near its middle, never between two words at random.
+     * then starts again high), which is what made the voice sound strange. Only a very long sentence is divided (see `splitLong`).
      */
-    const piece = (target: number) => {
-      const ch = buildChunk(at, n, off, target);
-      if (!ch) return ch;
-      const first = ch.parts[0];
-      if (ch.parts.length > 1 || ch.text.length <= 420) return ch;
-      const startOff = first.i === at ? off : 0;
-      const raw = sentenceRaw(root, first.i).slice(startOff);
-      const lo = Math.round(raw.length * 0.3);
-      const hi = Math.round(raw.length * 0.75);
-      const mid = raw.slice(lo, hi);
-      const k = [mid.search(/[;:]\s/), mid.search(/[—–]\s/), mid.lastIndexOf(', ')].find((x) => x >= 0);
-      if (k === undefined) return ch;
-      const cut = lo + k + 1;
-      const head = speechText(raw.slice(0, cut), lang.current.slice(0, 2));
-      if (!head) return ch;
-      return { text: head, parts: [{ i: first.i, at: 0, w: head.length }], next: first.i, off: startOff + cut };
-    };
+    const piece = (target: number) => splitLong(buildChunk(at, n, off, target), at, off, 420);
     const fill = () => {
       while (my === token.current && at < n && jobs.length < 3 && pl.ahead() < 60) {
-        const ch = piece(size()) as (NonNullable<ReturnType<typeof buildChunk>> & { off?: number }) | null;
+        const ch = piece(size());
         if (!ch) {
           at = n;
           break;
@@ -506,7 +521,16 @@ export function ListenBar({ root, scroller, startAt, onPlaying, docId, title = '
     let first = true;
     let fails = 0;
     let voiceOff = false; // after a few misses in a row, the engine is left to pick its own voice
-    type PreT = { ch: NonNullable<ReturnType<typeof buildChunk>>; q: Promise<Awaited<ReturnType<typeof queueSpeak>>>; from: number };
+    type PreT = { ch: Chunk; q: Promise<Awaited<ReturnType<typeof queueSpeak>>>; from: number; fromOff: number };
+    /** the next piece from where reading has got to (very long sentences in parts; the phone's voice refuses very long text) */
+    const take = (target: number) => {
+      const ch = splitLong(buildChunk(at, n, off, target), at, off, 1500);
+      if (!ch) return null;
+      const got = { ch, from: at, fromOff: off };
+      at = ch.next;
+      off = ch.off ?? 0;
+      return got;
+    };
     const hold: { pre: PreT | null } = { pre: null };
     const dropPre = () => {
       if (!hold.pre) return;
@@ -518,13 +542,10 @@ export function ListenBar({ root, scroller, startAt, onPlaying, docId, title = '
       // the piece was handed to the engine while the last one was still playing (so there is no gap between them)?
       const queued = hold.pre;
       hold.pre = null;
-      const ch = queued ? queued.ch : buildChunk(at, n, off, first || fails > 0 ? 120 : 320);
-      const chunkOff = queued ? 0 : off;
-      const chunkFrom = queued ? queued.from : at;
-      off = 0;
+      const got = queued ?? take(first || fails > 0 ? 120 : 320);
       first = false;
-      if (!ch) break;
-      if (!queued) at = ch.next;
+      if (!got) break;
+      const { ch, from: chunkFrom, fromOff: chunkOff } = got;
       const show = (k: number) => {
         const i = ch.parts[k].i;
         setIdx(i);
@@ -543,11 +564,9 @@ export function ListenBar({ root, scroller, startAt, onPlaying, docId, title = '
       // the next piece goes to the engine now, behind this one
       const queueNext = () => {
         if (hold.pre || at >= n || my !== token.current) return;
-        const nx = buildChunk(at, n, 0, 320);
+        const nx = take(320);
         if (!nx) return;
-        const from = at;
-        at = nx.next;
-        hold.pre = { ch: nx, q: queueSpeak(nx.text, so, true), from };
+        hold.pre = { ...nx, q: queueSpeak(nx.ch.text, so, true) };
       };
       const move = (pos: number) => {
         let k = cur;

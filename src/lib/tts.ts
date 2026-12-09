@@ -70,7 +70,7 @@ export function speechText(raw: string, lang = 'en'): string {
     .replace(/\(\s*(?:[A-Z][\p{L}'’.\- ]+(?:,| and | & )[^()]{0,60}?\d{4}[a-z]?;?\s*)+\)/gu, '')
     .replace(/[(\[]\s*[\p{Lu}][\p{L}'’\-]+(?:\s+(?:and|&|y|et|und|e)\s+[\p{Lu}][\p{L}'’\-]+|\s+et al\.?)?,?\s*(?:19|20)\d{2}[a-z]?(?:\s*[,;:]\s*(?:pp?\.\s*)?[\d–-]+|\s*;\s*[^()\[\]]{0,50}?(?:19|20)\d{2}[a-z]?)*\s*[)\]]/gu, '') // (Smith 2020; Lee et al., 2019, p. 4)
     .replace(/[(\[]\s*\d{1,3}(?:\s*[,–-]\s*\d{1,3})*\s*[)\]](?=[\s.,;:]|$)/g, '') // (12) [3–5] reference numbers
-    .replace(/([.,;:!?”"’')])\^?\d{1,3}(?=\s+\p{Lu}|\s*$)/gu, '$1') // a footnote number stuck to the word before it
+    .replace(/(?<!\d)([.,;:!?”"’')])\^?\d{1,3}(?=\s+\p{Lu}|\s*$)/gu, '$1') // a footnote number stuck to the word before it (not "3.0")
     .replace(/https?:\/\/\S+|www\.\S+/g, 'link')
     .replace(/\b[\w.+-]+@[\w-]+\.[\w.-]+\b/g, 'email address')
     .replace(/\bi\.e\./gi, 'that is')
@@ -298,12 +298,23 @@ export function sentences(text: string, lang = 'en'): { text: string; start: num
     while ((m = re.exec(text))) if (m[0].trim()) raw.push({ text: m[0], start: m.index });
   }
   const out: { text: string; start: number }[] = [];
-  for (const s of raw) {
+  for (const s0 of raw) {
     const prev = out[out.length - 1];
-    const head = s.text.replace(/^[\s"'”’»)\]]+/u, '');
+    let s = s0;
+    // a closing quote or bracket the splitter left at the start of the next sentence ("… reprit-elle. » Mme …") goes back
+    // to the sentence it closes
+    const close = prev && /^\s*[»”)\]]+[^\S\n]*/u.exec(s.text);
+    if (close && close[0].trim()) {
+      prev.text = text.slice(prev.start, s.start + close[0].length);
+      s = { text: s.text.slice(close[0].length), start: s.start + close[0].length };
+      if (!s.text.trim()) continue;
+    }
+    const head = s.text.replace(/^[\s"'”’»)\]—–]+/u, '');
     const glue =
       prev &&
       (endsOnAbbrev(prev.text) ||
+        // cut in the middle of a word or number ("1.E.8", "3.0"): no space between the two
+        (!/\s$/u.test(prev.text) && /^[\p{L}\p{N}]/u.test(s.text)) ||
         // the sentence goes on in lower case: a dialogue tag after a quote, or words after an ellipsis
         (/^\p{Ll}/u.test(head) && /(?:[!?…]|\.\.\.)\s*["'”’»)]*\s*$|["'”’»]\s*$/u.test(prev.text)) ||
         // a lone closing quote or bracket left on its own
