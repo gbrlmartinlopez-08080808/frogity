@@ -1006,7 +1006,8 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
     let raf = 0;
     const measure = () => {
       const sel = window.getSelection();
-      if (!sel || sel.isCollapsed || !sel.rangeCount || !scroller) return setSelRect(null);
+      // (a double tap between two words selects only the space: nothing to show a menu for)
+      if (!sel || sel.isCollapsed || !sel.rangeCount || !scroller || !/[\p{L}\p{N}]/u.test(sel.toString())) return setSelRect(null);
       const r = sel.getRangeAt(0);
       if (!scroller.contains(r.commonAncestorContainer)) return setSelRect(null);
       const b = r.getBoundingClientRect();
@@ -1884,7 +1885,25 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
   /** something with running text in it (what Listen, the position bar and page turning are for) */
   const textual = !error && (content?.type === 'flow' || content?.type === 'pdf');
   /** where each of the book's sections starts along the position bar */
-  const sectionsOnBar = () =>
+  const secMemo = useRef<{ toc: unknown; key: string; list: ReturnType<typeof sectionsNow> }>({ toc: null, key: '', list: [] });
+  const sectionsOnBar = () => {
+    // worked out again only when the book's layout has changed (it reads the place of every chapter, which is not free)
+    const key = [flowReady, liquid, paged, scroller?.scrollHeight, scroller?.clientWidth, doc.pages].join('|');
+    if (secMemo.current.toc === toc && secMemo.current.key === key) return secMemo.current.list;
+    const list = sectionsNow();
+    secMemo.current = { toc, key, list };
+    return list;
+  };
+  /** where an element starts down the book; inside a part of a long book that is switched off, from that part's own place (asking
+   * for the element's place would make the phone lay the whole part out) */
+  const placeOf = (el: HTMLElement) => {
+    const off = scroller && (el.closest('.chunk[data-off]') as HTMLElement | null);
+    if (!scroller || !off) return scroller ? topInScroller(scroller, el) : 0;
+    const kids = Array.from(off.children);
+    const k = kids.findIndex((c) => c === el || c.contains(el));
+    return topInScroller(scroller, off) + (Math.max(0, k) / Math.max(1, kids.length)) * off.offsetHeight;
+  };
+  const sectionsNow = () =>
     toc.map((t, i) => {
       let at = -1;
       const pages = Math.max(1, (doc.pages ?? 1) - 1);
@@ -1892,7 +1911,7 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
       else if (scroller) {
         const el = (t.anchor && flowRef.current?.querySelector<HTMLElement>(`#${CSS.escape(t.anchor)}`)) || (t.page ? flowRef.current?.querySelector<HTMLElement>(`.pg[data-page="${t.page}"]`) : null);
         if (el && paged) at = Math.round(el.offsetLeft / Math.max(1, scroller.clientWidth)) / Math.max(1, pageCount(scroller) - 1);
-        else if (el) at = topInScroller(scroller, el) / Math.max(1, scroller.scrollHeight - scroller.clientHeight);
+        else if (el) at = placeOf(el) / Math.max(1, scroller.scrollHeight - scroller.clientHeight);
         else if (t.page && doc.pages) at = (t.page - 1) / pages;
       }
       // (a part not drawn yet, with no page to go by: its place in the list stands in for its place in the book)

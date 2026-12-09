@@ -65,6 +65,11 @@ export function speechText(raw: string, lang = 'en'): string {
   let t = raw
     .replace(/[\ufb00-\ufb06\u0132\u0133\u0152\u0153\u00c6\u00e6]/g, (c) => LIGATURES[c] ?? c) // PDFs store "fi" and "fl" as one glyph the voice cannot read
     .replace(/\u00ad/g, '')
+    // plain-text decoration: rules of dashes, table borders, _italics_ marks, and S P A C E D titles
+    .replace(/[-=_~+*#.·…]{4,}/g, ' ')
+    .replace(/(^|\s)\|+(?=\s|$)/g, '$1')
+    .replace(/(^|[\s(«"“])_(?=\S)|(?<=\S)_(?=[\s.,;:!?)»"”]|$)/gu, '$1')
+    .replace(/(?<!\S)(?:\p{L} ){2,}\p{L}(?!\S)/gu, (m) => m.replace(/ /g, ''))
     .replace(/(\p{L})[-\u2010\u2011]\s*\n\s*(\p{Ll})/gu, '$1$2') // a word broken at the end of a line
     .replace(/\[\s*\d+(?:\s*[,–-]\s*\d+)*\s*\]/g, '')
     .replace(/\(\s*(?:[A-Z][\p{L}'’.\- ]+(?:,| and | & )[^()]{0,60}?\d{4}[a-z]?;?\s*)+\)/gu, '')

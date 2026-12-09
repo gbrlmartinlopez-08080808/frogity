@@ -189,8 +189,10 @@ export function windowFlow(root: HTMLElement, scroller: HTMLElement, memoKey = '
     // the unseen pieces nearest to the reader first; those above the screen would push it down, so it is moved back by the same
     let did = 0;
     const order: number[] = [];
-    for (let d = 1; d < pieces.length && order.length < 2; d++) {
-      for (const i of [hi + d, lo - d]) if (i >= 0 && i < pieces.length && !seen.has(i) && order.length < 2) order.push(i);
+    // (one piece at a time, and not while words are being chosen: a long measure would stall the selection handles)
+    if (!window.getSelection()?.isCollapsed) return void (idle = window.setTimeout(sweep, 600));
+    for (let d = 1; d < pieces.length && order.length < 1; d++) {
+      for (const i of [hi + d, lo - d]) if (i >= 0 && i < pieces.length && !seen.has(i) && order.length < 1) order.push(i);
     }
     for (const i of order) {
       const p = pieces[i];
@@ -210,7 +212,7 @@ export function windowFlow(root: HTMLElement, scroller: HTMLElement, memoKey = '
       settle();
       save();
     }
-    if (seen.size < pieces.length) idle = window.setTimeout(sweep, 90);
+    if (seen.size < pieces.length) idle = window.setTimeout(() => (window.requestIdleCallback ? window.requestIdleCallback(sweep, { timeout: 500 }) : sweep()), 60);
   };
   const update = () => {
     raf = 0;

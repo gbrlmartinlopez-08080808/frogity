@@ -7,6 +7,7 @@
 // The phone keeps every pack cut into small pieces (all the words that start with the same two letters), in a database of its own, so
 // a lookup reads a few kilobytes instead of the whole dictionary.
 import * as db from './db';
+import { dropShards, openDicts, storePack } from './dictStore';
 import { getLang } from './i18n';
 
 export const DICT_LANGS = ['en', 'es', 'fr', 'de', 'it', 'pt'] as const;
@@ -28,49 +29,13 @@ export interface PackInfo {
 /** [part of speech, definitions, example (or 0), pronunciation (or 0), base words when this is an inflected form] */
 export type DictEntry = [string, string[], (string | 0)?, (string | 0)?, string[]?];
 
-// ---------------------------------------------------------------- storage: one database just for the dictionaries
-let dbp: Promise<IDBDatabase> | null = null;
-function open(): Promise<IDBDatabase> {
-  if (dbp) return dbp;
-  dbp = new Promise((res, rej) => {
-    const r = indexedDB.open('frogity-dict', 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('shards');
-    r.onsuccess = () => res(r.result);
-    r.onerror = () => {
-      dbp = null;
-      rej(r.error);
-    };
-  });
-  return dbp;
-}
+// ---------------------------------------------------------------- storage: one database just for the dictionaries (dictStore.ts)
 async function getShard<T>(key: string): Promise<T | undefined> {
-  const d = await open();
+  const d = await openDicts();
   return new Promise((res, rej) => {
     const q = d.transaction('shards').objectStore('shards').get(key);
     q.onsuccess = () => res(q.result as T | undefined);
     q.onerror = () => rej(q.error);
-  });
-}
-async function putShards(entries: [string, unknown][]) {
-  const d = await open();
-  for (let i = 0; i < entries.length; i += 200) {
-    const part = entries.slice(i, i + 200);
-    await new Promise<void>((res, rej) => {
-      const tx = d.transaction('shards', 'readwrite');
-      const st = tx.objectStore('shards');
-      for (const [k, v] of part) st.put(v, k);
-      tx.oncomplete = () => res();
-      tx.onerror = tx.onabort = () => rej(tx.error);
-    });
-  }
-}
-async function dropShards(prefix: string) {
-  const d = await open();
-  await new Promise<void>((res, rej) => {
-    const tx = d.transaction('shards', 'readwrite');
-    tx.objectStore('shards').delete(IDBKeyRange.bound(prefix, prefix + '￿'));
-    tx.oncomplete = () => res();
-    tx.onerror = tx.onabort = () => rej(tx.error);
   });
 }
 
@@ -107,6 +72,31 @@ export function packIndex(): Promise<PackInfo[]> {
   return indexP;
 }
 
+/** Installs a pack in a worker. Resolves with the pack's facts, or null when the worker could not download it. */
+function inWorker(id: string, urls: string[], progress: (n: number, total: number) => void): Promise<{ words: number } | null> {
+  return new Promise((resolve, reject) => {
+    let w: Worker;
+    try {
+      w = new Worker(new URL('./dicts.worker.ts', import.meta.url), { type: 'module' });
+    } catch {
+      return resolve(null);
+    }
+    w.onmessage = (e: MessageEvent<{ type: string; n?: number; total?: number; meta?: { words: number }; message?: string }>) => {
+      const m = e.data;
+      if (m.type === 'bytes') return progress(m.n ?? 0, m.total ?? 0);
+      w.terminate();
+      if (m.type === 'done' && m.meta) resolve(m.meta);
+      else if (m.type === 'nofetch') resolve(null);
+      else reject(new Error(m.message || 'The dictionary could not be stored.'));
+    };
+    w.onerror = () => {
+      w.terminate();
+      resolve(null);
+    };
+    w.postMessage({ id, urls });
+  });
+}
+
 const busy = new Map<string, Promise<void>>();
 export const installing = () => [...busy.keys()];
 
@@ -116,66 +106,34 @@ export function installPack(id: string, onProgress?: (f: number) => void): Promi
   if (running) return running;
   const p = (async () => {
     const info = (await packIndex()).find((x) => x.id === id);
-    let res: Response | null = null;
-    for (const b of BASES) {
-      try {
-        const r = await fetch(b + id + '.ndjson.gz');
-        if (r.ok && r.body) {
-          res = r;
-          break;
-        }
-      } catch {
-        /* next */
-      }
-    }
-    if (!res?.body) throw new Error('The dictionary could not be downloaded. Check the connection and try again.');
-    const total = info?.bytes || Number(res.headers.get('content-length')) || 0;
-    let got = 0;
-    const counted = res.body.pipeThrough(
-      new TransformStream<Uint8Array, Uint8Array>({
-        transform(chunk, c) {
-          got += chunk.length;
-          if (total) onProgress?.(Math.min(0.97, got / total));
-          c.enqueue(chunk);
-        },
-      }),
-    );
-    // one line of facts, then one line per piece: each piece is stored as it arrives, so the phone never holds the whole dictionary
-    const lines = counted.pipeThrough(new DecompressionStream('gzip') as unknown as TransformStream<Uint8Array, Uint8Array>).pipeThrough(new TextDecoderStream() as unknown as TransformStream<Uint8Array, string>).getReader();
-    await dropShards(id + ':');
-    let buf = '';
-    let meta: { words: number } | null = null;
-    let batch: [string, unknown][] = [];
-    const take = async (line: string) => {
-      if (!line.trim()) return;
-      const o = JSON.parse(line);
-      if (!meta) {
-        meta = o;
-        return;
-      }
-      batch.push([`${id}:${o.k}`, o.v]);
-      if (batch.length >= 40) {
-        await putShards(batch);
-        batch = [];
-      }
+    const urls = BASES.map((b) => b + id + '.ndjson.gz');
+    const progress = (n: number, total: number) => {
+      const t = info?.bytes || total;
+      if (t) onProgress?.(Math.min(0.97, n / t));
     };
-    for (;;) {
-      const { done, value } = await lines.read();
-      if (done) break;
-      buf += value;
-      let i;
-      while ((i = buf.indexOf('\n')) >= 0) {
-        await take(buf.slice(0, i));
-        buf = buf.slice(i + 1);
+    // in a worker: unpacking and storing tens of thousands of entries would otherwise freeze the page for seconds at a time
+    let meta = await inWorker(id, urls, progress).catch(() => null);
+    if (!meta) {
+      // (no worker, or it could not download: the page does it, a little at a time)
+      let res: Response | null = null;
+      for (const u of urls) {
+        try {
+          const r = await fetch(u);
+          if (r.ok && r.body) {
+            res = r;
+            break;
+          }
+        } catch {
+          /* next */
+        }
       }
+      if (!res?.body) throw new Error('The dictionary could not be downloaded. Check the connection and try again.');
+      const total = Number(res.headers.get('content-length')) || 0;
+      meta = await storePack(id, res.body, (n) => progress(n, total));
     }
-    await take(buf);
-    if (batch.length) await putShards(batch);
-    if (!meta) throw new Error('The dictionary could not be downloaded. Check the connection and try again.');
-    const pack = { meta: meta as { words: number } };
-    const bytes = { length: got };
+    const got = info?.bytes ?? 0;
     const ins = await installedPacks();
-    ins[id] = { words: pack.meta.words, bytes: bytes.length, at: Date.now() };
+    ins[id] = { words: meta.words, bytes: got, at: Date.now() };
     await db.put('kv', 'dict:installed', ins);
     onProgress?.(1);
     bus.dispatchEvent(new Event('ch'));
