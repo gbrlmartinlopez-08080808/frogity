@@ -582,10 +582,12 @@ export function ListenBar({ root, scroller, startAt, onPlaying, docId, title = '
         }
       };
       let last = Date.now();
+      let said = 0; // the last part the engine itself said it reached (the paced highlight only guesses)
       q.on((ci) => {
         heard = true;
         last = Date.now();
         move(ci);
+        while (said + 1 < ch.parts.length && ch.parts[said + 1].at <= ci) said++;
       });
       // engines that report no word positions: the highlight moves at the speaking pace, and the next piece is queued a moment in
       const expected = (ch.text.length / cps) * 1000;
@@ -622,7 +624,9 @@ export function ListenBar({ root, scroller, startAt, onPlaying, docId, title = '
         if (fails <= 6) {
           await new Promise((res) => setTimeout(res, Math.min(2500, 400 * fails)));
           if (my !== token.current) return { at, done: true };
-          const k = Math.min(cur, ch.parts.length - 1);
+          // from the sentence the engine last said it was on; one that never said where it was is started again from the top of
+          // the piece (hearing a sentence twice is better than missing one)
+          const k = heard ? Math.min(said, ch.parts.length - 1) : 0;
           at = k === 0 ? chunkFrom : ch.parts[k].i;
           off = k === 0 ? chunkOff : 0;
           continue;
