@@ -53,13 +53,16 @@ export function ZimSheet({ file, onClose, onAdded }: { file: ZimFile | null; onC
       let rows: Row[] = [];
       if (m && /html/.test(m.mime)) {
         const page = new DOMParser().parseFromString(new TextDecoder().decode((await z.content(m)).bytes), 'text/html');
-        const seen = new Set<string>();
+        // the page's own furniture (menus, "edit" links, footer boxes) is not what the archive offers
+        const { CHROME } = await import('../lib/zimImport');
+        page.querySelectorAll(CHROME.join(',') + ',header,.header,#header,.footer,#footer').forEach((n) => n.remove());
+        const seen = new Set<string>([m.path]);
         for (const a of Array.from(page.querySelectorAll('a[href]'))) {
           const href = a.getAttribute('href') ?? '';
           const title = (a.textContent ?? '').replace(/\s+/g, ' ').trim();
           if (!title || title.length < 2 || /^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith('#') || /\.(css|js|png|jpe?g|svg|webp|gif)$/i.test(href)) continue;
           const key = href.split('#')[0];
-          if (seen.has(key)) continue;
+          if (seen.has(key) || seen.has(key.replace(/^\.?\//, ''))) continue;
           seen.add(key);
           rows.push({ title: title.slice(0, 120), href });
           if (rows.length >= 120) break;

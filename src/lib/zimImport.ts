@@ -14,7 +14,7 @@ const toDataUrl = (bytes: Uint8Array, mime: string) =>
   });
 
 // page furniture of the common scrapers (Wikipedia/mwoffliner, Gutenberg, StackExchange, …) that is not part of the text
-const CHROME = [
+export const CHROME = [
   'script', 'style', 'link', 'meta', 'noscript', 'iframe', 'nav', 'footer', 'form', 'button', 'input',
   '.mw-editsection', '.navbox', '.vertical-navbox', '.noprint', '.mw-jump-link', '.catlinks', '#mw-navigation',
   '.metadata', '.mw-empty-elt', '.ambox', '#kiwix-footer', '.kiwix-footer', '#toc', '.toc', '.hatnote', '.mwe-math-fallback-image-inline',

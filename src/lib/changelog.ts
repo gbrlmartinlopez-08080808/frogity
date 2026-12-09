@@ -16,7 +16,7 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
-    v: '8.0.8',
+    v: '8.0.9',
     date: '2026-12-09',
     areas: [
       {
