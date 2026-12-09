@@ -609,4 +609,5 @@ export const NEW: [string, string, string][] = [
   ["This ZIM file uses an older compression (xz). Download a recent copy of it from the Kiwix library.", "Este archivo ZIM usa una compresión antigua (xz). Descarga una copia reciente desde la biblioteca de Kiwix.", "Ce fichier ZIM utilise une ancienne compression (xz). Télécharge une copie récente depuis la bibliothèque Kiwix."],
   ["This ZIM file uses a compression Frogity cannot read.", "Este archivo ZIM usa una compresión que Frogity no puede leer.", "Ce fichier ZIM utilise une compression que Frogity ne sait pas lire."],
   ["This ZIM file has no title index, so it cannot be searched.", "Este archivo ZIM no tiene índice de títulos, así que no se puede buscar en él.", "Ce fichier ZIM n’a pas d’index des titres : impossible d’y chercher."],
+  ["Your library was restored after the phone cleared its storage.", "Tu biblioteca se ha recuperado después de que el teléfono borrara su almacenamiento.", "Ta bibliothèque a été restaurée après que le téléphone a vidé son stockage."],
 ];

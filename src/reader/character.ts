@@ -158,6 +158,35 @@ export function findName(text: string, sel: string): NameRef | null {
 export const isName = (text: string, word: string) => !!findName(text, word);
 
 /** the sentence around a place in the text (a full stop after "Mr", "Mrs", "St" or an initial does not end it) */
+/**
+ * Is this a sentence of the story, fit to quote? Not a title line ("Project Gutenberg's Alice's Adventures in Wonderland, by
+ * Lewis Carroll"), a heading, a list of contents or the licence: those come first in many books but say nothing of anyone.
+ */
+export function storySentence(s: string): boolean {
+  const t = s.trim();
+  if (t.length < 24) return false;
+  if (/project gutenberg|gutenberg\.org|e-?book|copyright|all rights reserved|\b(chapter|cap[ií]tulo|chapitre)\s+[\divxlc]+\b/i.test(t)) return false;
+  const words = t.match(/\p{L}[\p{L}'’-]*/gu) ?? [];
+  if (words.length < 5) return false;
+  // mostly capitalised words: a title or a heading
+  const caps = words.filter((w) => /^\p{Lu}/u.test(w)).length;
+  if (caps / words.length > 0.55) return false;
+  // a short line with no full stop and several capitals: a title ("El ingenioso hidalgo don Quijote de la Mancha")
+  if (!/[.!?…:;,]["”’»)]?$/.test(t) && t.length < 80 && caps / words.length > 0.3) return false;
+  return true;
+}
+
+/** The first (or last) of these places whose sentence is one of the story's own; the plain first (last) one otherwise. */
+function quoteAt(text: string, at: number[], last = false): string | undefined {
+  if (!at.length) return undefined;
+  const order = last ? [...at].reverse() : at;
+  for (const i of order.slice(0, 30)) {
+    const q = sentenceAt(text, i);
+    if (storySentence(q)) return q;
+  }
+  return sentenceAt(text, order[0]);
+}
+
 function sentenceAt(text: string, i: number) {
   const abbrev = (k: number) => {
     const w = text.slice(Math.max(0, k - 12), k).match(/([\p{L}]+)$/u)?.[1] ?? '';
@@ -216,14 +245,14 @@ export function charInfo(text: string, ref: NameRef, upTo: number): CharInfo {
   for (let k = 3; k < sofar.length; k += step) pick.add(sofar[k]);
   sofar.slice(-5).forEach((i) => pick.add(i));
   const passages = [...new Set([...pick].sort((a, b) => a - b).map((i) => sentenceAt(text, i)))].slice(0, 24);
-  const first = sofar.length ? sentenceAt(text, sofar[0]) : undefined;
+  const first = quoteAt(text, sofar);
   return {
     name: ref.name,
     aka: akaOf(text, ref, upTo),
     count: sofar.length,
     total: at.length,
     first,
-    recent: [...new Set(sofar.slice(-3).reverse().map((i) => sentenceAt(text, i)))].filter((s) => s !== first).slice(0, 2),
+    recent: [...new Set(sofar.slice(-6).reverse().map((i) => sentenceAt(text, i)))].filter((s) => s !== first && storySentence(s)).slice(0, 2),
     passages,
   };
 }
@@ -385,8 +414,8 @@ export function listCharacters(text: string, upTo: number, max = 40): CharEntry[
       forms: e.forms,
       aka: aka.slice(0, 3),
       count: at.length,
-      first: sentenceOf(at[0]),
-      recent: at.length > 1 ? sentenceOf(at[at.length - 1]) : undefined,
+      first: quoteAt(text, at),
+      recent: at.length > 1 ? quoteAt(text, at, true) : undefined,
       traits: [...traits].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([t]) => t),
       with: [...near].filter(([, k]) => k >= 2).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n]) => n),
     });

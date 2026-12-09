@@ -1,6 +1,6 @@
 import { tr, useLang } from './lib/i18n';
 import { lazy, useCallback, useEffect, useRef, useState } from 'react';
-import { init, useStore, updateSettings, getState, dayKey, applyFreeze, ackFreeze, streakInfo, patchDoc } from './lib/store';
+import { init, restored, useStore, updateSettings, getState, dayKey, applyFreeze, ackFreeze, streakInfo, patchDoc } from './lib/store';
 import * as db from './lib/db';
 import { importFile, importText, upgradeCovers } from './lib/library';
 import { appIconGet, appIconSet, initBackButton, isNative, listenIncoming, manageSelectionMenu, readIncoming, setStatusBar, tap, widgetUpdate, onWidgetAction } from './lib/native';
@@ -69,6 +69,8 @@ export default function App() {
   const docs = useStore((s) => s.docs);
   const appTheme = useStore((s) => s.settings.appTheme);
   const onboarded = useStore((s) => s.settings.onboarded);
+  // the library was wiped by the system and put back from the saved copy: say so once
+  useEffect(() => { if (ready && restored > 0) toast(tr('Your library was restored after the phone cleared its storage.')); }, [ready]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [stats, setStats] = useState(false);
   const [reward, setReward] = useState<string | null>(null);

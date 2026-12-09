@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { restoreIfLost, startVault } from './vault';
 import * as db from './db';
 import { DEFAULT_SETTINGS, type DocMeta, type Settings } from './types';
 import { migrateFontId } from './fonts';
@@ -48,6 +49,8 @@ export const getState = () => state;
 export const subscribe = (f: () => void) => (listeners.add(f), () => void listeners.delete(f));
 
 export async function init() {
+  // the web view's storage can be wiped by Android when the phone is short of space: put the saved copy back first
+  restored = await restoreIfLost().catch((e) => (console.warn('restore failed', e), 0));
   const [docs, settings, dayEntries, hours, freeze, readIds, listened] = await Promise.all([
     db.all<DocMeta>('docs'),
     db.get<Settings>('kv', 'settings'),
@@ -91,7 +94,11 @@ export async function init() {
     freeze: { used: freeze?.used ?? [], paid: freeze?.paid ?? [], bonus: freeze?.bonus ?? 0, blocks: freeze?.blocks ?? 0, blockDay: freeze?.blockDay, pending: freeze?.pending ?? [] },
   });
   applyFreeze();
+  void startVault();
 }
+
+/** how many items were put back from the saved copy at start-up (0 when nothing was lost) */
+export let restored = 0;
 
 const sortDocs = (d: DocMeta[]) => [...d].sort((a, b) => b.openedAt - a.openedAt);
 

@@ -1024,6 +1024,16 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
     setSelRect(null);
   };
 
+  // a sheet, the word card or a picture opening over the page takes the selection (and its menu) away, so the two never sit
+  // one on top of the other
+  const overlay = !!sheet || !!lookup || !!zoom || thumbs || formOpen;
+  useEffect(() => {
+    if (!overlay) return;
+    window.getSelection()?.removeAllRanges();
+    setSelRect(null);
+    setHlMenu(null);
+  }, [overlay]);
+
   // ---------------------------------------------------------------- back button
   useEffect(
     () =>
@@ -1639,24 +1649,31 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
     if (docText.current) return docText.current;
     let text = '';
     const root = flowRef.current;
+    // the blocks' text, a few hundred at a time with a breath in between: a whole novel read in one go stalls the page (and
+    // the selection handles) for a moment
+    const blocksText = async (scope: ParentNode) => {
+      const els = Array.from(scope.querySelectorAll('h1,h2,h3,h4,p,li,td,figcaption,blockquote'));
+      const out: string[] = [];
+      for (let i = 0; i < els.length; i += 300) {
+        for (const el of els.slice(i, i + 300)) {
+          if (el.querySelector('p,li,td,blockquote')) continue;
+          const t = (el.textContent ?? '').replace(/\s+/g, ' ').trim();
+          if (t) out.push(t);
+        }
+        if (i + 300 < els.length) await new Promise((r) => setTimeout(r, 0));
+      }
+      return out.join('\n\n');
+    };
     const fromHtml = (html: string) => {
       const d = new DOMParser().parseFromString(html, 'text/html');
       d.querySelectorAll('script,style,.lq-sources,sup').forEach((x) => x.remove());
-      return Array.from(d.querySelectorAll('h1,h2,h3,h4,p,li,td,figcaption,blockquote'))
-        .filter((el) => !el.querySelector('p,li,td,blockquote'))
-        .map((el) => (el.textContent ?? '').replace(/\s+/g, ' ').trim())
-        .filter(Boolean)
-        .join('\n\n');
+      return blocksText(d);
     };
-    if (liquid && root && (root.textContent ?? '').length > 200) {
-      text = Array.from(root.querySelectorAll('h1,h2,h3,h4,p,li,td,figcaption,blockquote'))
-        .filter((el) => !el.querySelector('p,li,td,blockquote'))
-        .map((el) => (el.textContent ?? '').replace(/\s+/g, ' ').trim())
-        .filter(Boolean)
-        .join('\n\n');
+    if (liquid && root && root.querySelector('p')) {
+      text = await blocksText(root);
     } else if (content?.type === 'flow') {
       // books and Word files read in pages: their text is in the file, not on the screen
-      text = fromHtml(content.liquid.html);
+      text = await fromHtml(content.liquid.html);
     } else if (pdf) {
       // pages are read in groups, so a big book is not one long wait; headers, footers and page numbers are left out
       const parts: string[] = new Array(Math.min(pdf.numPages, 400)).fill('');
@@ -1687,13 +1704,23 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
   // at once; nothing is done for readers who never select anything
   useEffect(() => {
     if ((!flowReady && !pdf) || growing) return;
+    let t = 0;
     const warm = () => {
       if (docText.current || !document.getSelection()?.toString().trim()) return;
       document.removeEventListener('selectionchange', warm);
-      void getDocTextRef.current().catch(() => {});
+      // not while the words are being chosen (reading the whole book stalls the handles): once the menu is up and the
+      // phone has a free moment
+      t = window.setTimeout(() => {
+        const go = () => void getDocTextRef.current().catch(() => {});
+        if ('requestIdleCallback' in window) window.requestIdleCallback(go, { timeout: 2500 });
+        else go();
+      }, 900);
     };
     document.addEventListener('selectionchange', warm);
-    return () => document.removeEventListener('selectionchange', warm);
+    return () => {
+      clearTimeout(t);
+      document.removeEventListener('selectionchange', warm);
+    };
   }, [flowReady, pdf, growing]);
   usePager(scroller, paged);
 
@@ -2275,9 +2302,9 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
         words={selWords}
         onGrow={
           liquid && flowRef.current
-            ? (to) => {
+            ? () => {
                 tap('select');
-                growSelection(flowRef.current!, to, (flowRef.current!.dataset.lang ?? 'en').slice(0, 2));
+                growSelection(flowRef.current!, 'step', (flowRef.current!.dataset.lang ?? 'en').slice(0, 2));
               }
             : undefined
         }
@@ -2300,10 +2327,6 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
           navigator.clipboard?.writeText(selectionText());
           clearSel();
           toast('Copied');
-        }}
-        onShare={() => {
-          shareText(`“${selectionText()}” — ${doc.name}`);
-          clearSel();
         }}
       />
       <LookupCard word={lookup} lang={flowRef.current?.dataset.lang ?? 'en'} onClose={() => setLookup(null)} onHighlight={liquid && lookupAnchor.current ? () => void addHighlight(lookupAnchor.current) : undefined} character={lookupChar} />

@@ -447,7 +447,12 @@ const pointIn = (el: HTMLElement, pos: number): [Node, number] => {
  * Makes the selection a whole sentence or whole paragraphs, so a passage is picked in one tap instead of by dragging handles
  * across the page. Tapped again, it takes in the next sentence (or paragraph). Returns false when it cannot (not in the text).
  */
-export function growSelection(root: HTMLElement, to: 'sentence' | 'paragraph', lang = 'en'): boolean {
+/**
+ * Grow the selection: 'sentence' takes in the whole sentence(s) (or the next one), 'paragraph' the whole paragraph(s) (or the
+ * next one), and 'step' goes one step up each time: a few words become their sentence, a whole sentence its paragraph, and a
+ * whole paragraph takes in the next.
+ */
+export function growSelection(root: HTMLElement, to: 'sentence' | 'paragraph' | 'step', lang = 'en'): boolean {
   const sel = window.getSelection();
   if (!sel?.rangeCount) return false;
   const r = sel.getRangeAt(0);
@@ -462,6 +467,17 @@ export function growSelection(root: HTMLElement, to: 'sentence' | 'paragraph', l
   let endEl = b;
   let s = s0;
   let e = e0;
+  if (to === 'step') {
+    // already whole sentences (from the start of one to the end of another)? then the paragraph
+    const sa = sentences(a.textContent ?? '', lang);
+    const sb = b === a ? sa : sentences(bText, lang);
+    const first = sa.find((x) => s0 >= x.start && s0 < x.start + x.text.length);
+    const last = sb.find((x) => e0 > x.start && e0 <= x.start + x.text.length);
+    const fs = first ? first.start + (first.text.length - first.text.trimStart().length) : -1;
+    const le = last ? last.start + last.text.trimEnd().length : -1;
+    const whole = !first || !last || (s0 <= fs && e0 >= le);
+    to = whole ? 'paragraph' : 'sentence';
+  }
   if (to === 'paragraph') {
     s = 0;
     e = bText.length;

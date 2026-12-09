@@ -1,4 +1,6 @@
 // Tiny promise wrapper around IndexedDB. Everything lives on-device.
+// Every write is also copied to the app's own files folder (see vault.ts), so a wiped web storage can be put back.
+import { touched, touchedAll } from './vault';
 
 const DB_NAME = 'quire';
 const VERSION = 1;
@@ -80,6 +82,23 @@ export async function batch(
         tx.error ??
           new Error('Storage write failed. Free some space and retry.'),
       );
+    // note which keys this transaction writes or deletes; once it has gone through, they are copied
+    const changed: [string, IDBValidKey | IDBKeyRange | undefined][] = [];
+    const open = tx.objectStore.bind(tx);
+    tx.objectStore = (n: string) => {
+      const s = open(n);
+      return new Proxy(s, {
+        get(t, p) {
+          if (p === 'put') return (v: unknown, k?: IDBValidKey) => (changed.push([n, k]), t.put(v, k));
+          if (p === 'add') return (v: unknown, k?: IDBValidKey) => (changed.push([n, k]), t.add(v, k));
+          if (p === 'delete') return (k: IDBValidKey | IDBKeyRange) => (changed.push([n, k]), t.delete(k));
+          if (p === 'clear') return () => (changed.push([n, undefined]), t.clear());
+          const v = Reflect.get(t, p, t);
+          return typeof v === 'function' ? v.bind(t) : v;
+        },
+      });
+    };
+    tx.addEventListener('complete', () => { for (const [n, k] of changed) touched(n, k); });
     try {
       work(tx);
     } catch (e) {
@@ -150,6 +169,7 @@ export async function delPrefix(
   const s = await store(name, 'readwrite');
   const range = IDBKeyRange.bound(prefix, prefix + '￿');
   await wrap(s.delete(range));
+  touchedAll(name);
 }
 
 export const uid = () =>

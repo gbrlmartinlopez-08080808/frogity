@@ -336,14 +336,13 @@ export function SelectionMenu({
   onListen,
   onAsk,
   onCopy,
-  onShare,
   onGrow,
   words = 0,
   highlighted = false,
 }: {
   rect: DOMRect | null;
   /** make the selection the whole sentence, or whole paragraphs (again: the next one too) */
-  onGrow?: (to: 'sentence' | 'paragraph') => void;
+  onGrow?: () => void;
   /** how many words are selected */
   words?: number;
   onDefine: () => void;
@@ -353,11 +352,11 @@ export function SelectionMenu({
   onListen?: () => void;
   onAsk?: () => void;
   onCopy: () => void;
-  onShare: () => void;
+  onShare?: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   // above the words when there is room; otherwise below, clear of the selection handles
-  const top = rect ? menuTop(rect, 46, onGrow ? 104 : 56) : 0;
+  const top = rect ? menuTop(rect, 46) : 0;
   const centre = rect ? rect.left + rect.width / 2 : 0;
   // keep the whole menu on screen, however near the edge the word is
   useLayoutEffect(() => {
@@ -368,28 +367,18 @@ export function SelectionMenu({
   }, [rect, centre]);
   if (!rect) return null;
   return createPortal(
-    <div ref={ref} className={`selmenu${onGrow ? ' has-grow' : ''}`} style={{ top, left: centre }} onMouseDown={(e) => e.preventDefault()} onTouchStart={(e) => e.stopPropagation()}>
-      {onGrow && (
-        <div className="sm-grow" role="group" aria-label={tr('Select more')}>
-          <span className="mono sm-count">
-            {words} {tr(words === 1 ? 'word' : 'words')}
-          </span>
-          <button onClick={() => onGrow('sentence')}>
-            <Icon name="plus" size={13} stroke={2.4} />
-            {tr('Sentence')}
-          </button>
-          <button onClick={() => onGrow('paragraph')}>
-            <Icon name="plus" size={13} stroke={2.4} />
-            {tr('Paragraph')}
-          </button>
-        </div>
-      )}
+    <div ref={ref} className="selmenu" style={{ top, left: centre }} onMouseDown={(e) => e.preventDefault()} onTouchStart={(e) => e.stopPropagation()}>
       {/* "Define" stays a word (no icon says it as clearly); the rest are icons that read at a glance */}
       {words <= 6 && <button className="sm-word" onClick={onDefine}>{tr("Define")}</button>}
       {onHighlight && (
         <button className={`sm-hl sm-save${highlighted ? ' on' : ''}`} onClick={onHighlight} aria-label={tr(highlighted ? 'Remove highlight' : 'Highlight and save')} title={tr(highlighted ? 'Remove highlight' : 'Highlight and save')}>
           <SaveMarkIcon off={highlighted} />
           <span>{tr(highlighted ? 'Saved' : 'Save')}</span>
+        </button>
+      )}
+      {onGrow && (
+        <button className="sm-more" onClick={onGrow} aria-label={tr('Select more')} title={tr('Select more')}>
+          <MorePlus />
         </button>
       )}
       {onListen && (
@@ -405,11 +394,17 @@ export function SelectionMenu({
       <button onClick={onCopy} aria-label={tr("Copy")} title={tr("Copy")}>
         <Icon name="copy" size={18} />
       </button>
-      <button onClick={onShare} aria-label={tr("Share")} title={tr("Share")}>
-        <Icon name="share" size={18} />
-      </button>
     </div>,
     document.body,
+  );
+}
+
+/** Two plus signs: the selection grows a step (to the sentence, then the paragraph, then the next paragraph). */
+function MorePlus() {
+  return (
+    <svg width="22" height="18" viewBox="0 0 22 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+      <path d="M6 4v10M1 9h10M16 5.5v7M12.5 9h7" />
+    </svg>
   );
 }
 
