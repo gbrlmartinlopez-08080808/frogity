@@ -1,0 +1,15 @@
+{
+  "buildCommand": "sh build.sh",
+  "outputDirectory": "dist",
+  "installCommand": "true",
+  "framework": null,
+  "ignoreCommand": "git diff --quiet HEAD^ HEAD -- . ../releases",
+  "cleanUrls": true,
+  "headers": [
+    { "source": "/Frogity.apk", "headers": [
+      { "key": "Content-Type", "value": "application/vnd.android.package-archive" },
+      { "key": "Content-Disposition", "value": "attachment; filename=\"Frogity.apk\"" },
+      { "key": "Cache-Control", "value": "public, max-age=300" } ] },
+    { "source": "/(shots|art)/(.*)", "headers": [ { "key": "Cache-Control", "value": "public, max-age=86400" } ] }
+  ]
+}

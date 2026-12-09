@@ -1,0 +1,555 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Frogity — a quiet reader</title>
+<meta name="description" content="Frogity is a free, offline reader for Android. Books, PDFs, documents and Kiwix ZIM archives, with word lookup, read-aloud and character notes. No account, no ads.">
+<meta property="og:title" content="Frogity — a quiet reader">
+<meta property="og:description" content="Books, PDFs, documents and Kiwix ZIM archives, read offline. Word lookup, read-aloud, character notes. Free, no account, no ads.">
+<meta property="og:image" content="shots/library-light.webp">
+<meta name="theme-color" content="#efeeec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#efeeec; --bg-2:#e6e5e2; --surface:#fff; --surface-2:#f6f5f3;
+  --ink:#111; --ink-2:#3b3b3b; --muted:#7d7c79; --faint:#b9b8b4;
+  --line:rgba(17,17,17,.08); --line-2:rgba(17,17,17,.14);
+  --pill:#111; --pill-ink:#f5f5f3; --bezel:#111;
+  --cell:rgba(17,17,17,.07); --cell-on:#111;
+  --shadow:0 1px 2px rgba(0,0,0,.04),0 10px 30px rgba(0,0,0,.07);
+  --shadow-lg:0 2px 6px rgba(0,0,0,.05),0 40px 90px rgba(0,0,0,.16);
+  --sans:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+  --serif:'EB Garamond','Iowan Old Style',Georgia,serif;
+  --ease:cubic-bezier(.2,.8,.2,1);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#0d0d0d; --bg-2:#151515; --surface:#1a1a1a; --surface-2:#202020;
+    --ink:#ededeb; --ink-2:#c9c9c6; --muted:#8a8a87; --faint:#4a4a48;
+    --line:rgba(255,255,255,.08); --line-2:rgba(255,255,255,.14);
+    --pill:#ededeb; --pill-ink:#111; --bezel:#2a2a2a;
+    --cell:rgba(255,255,255,.07); --cell-on:#ededeb;
+    --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 30px rgba(0,0,0,.4);
+    --shadow-lg:0 2px 6px rgba(0,0,0,.4),0 40px 90px rgba(0,0,0,.6);
+    color-scheme:dark;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+html,body{overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
+img{display:block;max-width:100%}
+a{color:inherit;text-decoration:none}
+::selection{background:var(--ink);color:var(--bg)}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+.mono{font-family:var(--mono)}
+.label{font:500 11.5px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.grain{position:fixed;inset:0;pointer-events:none;z-index:100;opacity:.035;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+
+/* ---------- top bar ---------- */
+.top{position:fixed;inset:0 0 auto;z-index:50;transition:background .4s,border-color .4s,backdrop-filter .4s;border-bottom:1px solid transparent}
+.top.stuck{background:color-mix(in srgb,var(--bg) 78%,transparent);backdrop-filter:blur(16px) saturate(1.2);-webkit-backdrop-filter:blur(16px) saturate(1.2);border-color:var(--line)}
+.bar{display:flex;align-items:center;justify-content:space-between;height:64px}
+.brand{display:flex;align-items:center;gap:10px;font:500 15px var(--mono);letter-spacing:-.01em}
+.brand img{width:30px;height:30px;border-radius:8px}
+.nav{display:flex;align-items:center;gap:2px}
+.nav a{font:400 12.5px var(--mono);color:var(--muted);padding:8px 12px;border-radius:999px;transition:color .2s}
+.nav a:hover{color:var(--ink)}
+.nav a.cta{color:var(--pill-ink);background:var(--pill);margin-left:8px;padding:9px 15px}
+@media(max-width:720px){.nav a:not(.cta){display:none}}
+
+/* ---------- buttons ---------- */
+.btn{display:inline-flex;align-items:center;gap:12px;height:54px;padding:0 24px 0 20px;border-radius:999px;background:var(--pill);color:var(--pill-ink);font:500 14.5px var(--sans);transition:transform .5s var(--ease),box-shadow .5s var(--ease);box-shadow:var(--shadow)}
+.btn:hover{transform:translateY(-2px);box-shadow:var(--shadow-lg)}
+.btn svg{width:18px;height:18px}
+.btn small{font:400 11.5px var(--mono);opacity:.6;margin-left:4px}
+.ghost{display:inline-flex;align-items:center;gap:8px;height:54px;padding:0 20px;border-radius:999px;border:1px solid var(--line-2);font:400 13px var(--mono);color:var(--ink-2);transition:background .3s}
+.ghost:hover{background:var(--surface)}
+
+/* ---------- hero ---------- */
+.hero{position:relative;min-height:100svh;display:grid;grid-template-columns:1.05fr .95fr;gap:40px;align-items:center;padding-block:110px 60px}
+.hero h1{font:600 clamp(44px,7vw,88px)/.98 var(--sans);letter-spacing:-.045em;margin:22px 0 24px}
+.hero h1 .s{font:italic 400 1.08em/1 var(--serif);letter-spacing:-.02em}
+.hero h1 .ln{display:block;overflow:hidden;padding-bottom:.2em;margin-bottom:-.14em}
+.hero h1 .ln>span{display:inline-block;transform:translateY(105%);animation:rise 1.1s var(--ease) forwards}
+.hero h1 .ln:nth-child(2)>span{animation-delay:.12s}
+.hero .lead{font-size:clamp(17px,1.6vw,19.5px);line-height:1.55;color:var(--ink-2);max-width:30em;margin:0 0 34px}
+.hero .acts{display:flex;flex-wrap:wrap;gap:12px}
+.fade{opacity:0;transform:translateY(14px);animation:in 1s var(--ease) forwards}
+.d1{animation-delay:.35s}.d2{animation-delay:.5s}.d3{animation-delay:.65s}.d4{animation-delay:.8s}
+@keyframes rise{to{transform:none}}
+@keyframes in{to{opacity:1;transform:none}}
+.meta{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:30px}
+.meta span{font:400 12px var(--mono);color:var(--muted)}
+.meta span::before{content:'';display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--ink);margin-right:8px;vertical-align:2px;opacity:.7}
+
+.stage{position:relative;height:min(720px,82svh);overflow:visible;display:grid;place-items:center;perspective:1400px}
+.stage .phone{width:min(330px,74vw);transform:rotateY(-14deg) rotateX(6deg) rotateZ(1deg);animation:phoneIn 1.6s var(--ease) .2s both}
+@keyframes phoneIn{from{opacity:0;transform:translateY(60px) rotateY(-24deg) rotateX(14deg)}}
+.cover{position:absolute;width:118px;aspect-ratio:34/50;border-radius:4px 10px 10px 4px;overflow:hidden;box-shadow:var(--shadow-lg);will-change:transform;animation:in 1.4s var(--ease) both}
+.cover img{width:100%;height:100%;object-fit:cover}
+.cover::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.25),transparent 9%,rgba(255,255,255,.12) 11%,transparent 16%)}
+.cover.c1{left:2%;top:12%;--r:-9deg;animation-delay:.6s}
+.cover.c2{right:0;top:6%;--r:8deg;width:100px;animation-delay:.75s}
+.cover.c3{left:6%;bottom:8%;--r:6deg;width:96px;animation-delay:.9s}
+.cover.c4{right:4%;bottom:14%;--r:-5deg;animation-delay:1.05s}
+.tag{position:absolute;font:400 11px var(--mono);color:var(--muted);background:var(--surface);border:1px solid var(--line);padding:6px 10px;border-radius:999px;box-shadow:var(--shadow);white-space:nowrap;animation:in 1.2s var(--ease) both}
+.tag.t1{left:-4%;top:46%;animation-delay:1.2s}
+.tag.t2{right:-2%;top:42%;animation-delay:1.35s}
+@media(max-width:900px){
+  .hero{grid-template-columns:1fr;min-height:auto;padding-top:110px;text-align:left}
+  .stage{height:600px;margin-top:10px}
+  .cover{width:86px}.cover.c2,.cover.c3{width:76px}
+  .tag.t1{left:0}.tag.t2{right:0}
+}
+.scroll-cue{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px}
+.scroll-cue i{width:1px;height:38px;background:linear-gradient(var(--ink),transparent);animation:cue 2.4s var(--ease) infinite;transform-origin:top}
+@keyframes cue{0%{transform:scaleY(0)}50%{transform:scaleY(1)}100%{transform:scaleY(1);opacity:0}}
+@media(max-width:900px){.scroll-cue{display:none}}
+
+/* ---------- phone ---------- */
+.phone{position:relative;aspect-ratio:780/1688;border-radius:13%/6%;padding:3.2%;background:var(--bezel);box-shadow:var(--shadow-lg),inset 0 0 0 1.5px rgba(255,255,255,.08)}
+.phone .scr{position:relative;width:100%;height:100%;border-radius:11%/5.1%;overflow:hidden;background:var(--bg)}
+.phone .scr img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.phone::before{content:'';position:absolute;top:2.4%;left:50%;width:22%;height:2.3%;transform:translateX(-50%);background:var(--bezel);border-radius:999px;z-index:2}
+
+/* ---------- formats marquee ---------- */
+.marq{border-block:1px solid var(--line);overflow:hidden;padding:22px 0;mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
+.marq .row{display:flex;gap:56px;width:max-content;animation:marq 38s linear infinite}
+.marq span{font:400 15px var(--mono);color:var(--muted);white-space:nowrap}
+.marq span b{font-weight:500;color:var(--ink)}
+@keyframes marq{to{transform:translateX(-50%)}}
+
+/* ---------- sections ---------- */
+section.blk{padding:150px 0}
+.head{max-width:720px;margin-bottom:70px}
+.head h2{font:600 clamp(34px,4.6vw,58px)/1.02 var(--sans);letter-spacing:-.04em;margin:18px 0 18px}
+.head h2 .s{font:italic 400 1.1em/1 var(--serif);letter-spacing:-.015em}
+.head p{font-size:18px;color:var(--ink-2);margin:0;max-width:34em}
+.rv{opacity:0;transform:translateY(28px);transition:opacity 1.1s var(--ease),transform 1.1s var(--ease)}
+.rv.on{opacity:1;transform:none}
+
+/* ---------- story (sticky) ---------- */
+.story{display:grid;grid-template-columns:1fr 1fr;gap:60px;align-items:start}
+.steps{padding:12vh 0 22vh}
+.step{min-height:72vh;display:flex;flex-direction:column;justify-content:center;opacity:.22;transition:opacity .6s var(--ease)}
+.step.on{opacity:1}
+.step .n{font:400 12px var(--mono);color:var(--muted);margin-bottom:16px;display:flex;align-items:center;gap:10px}
+.step .n::after{content:'';flex:0 0 40px;height:1px;background:var(--line-2)}
+.step h3{font:600 clamp(26px,3vw,36px)/1.1 var(--sans);letter-spacing:-.03em;margin:0 0 14px}
+.step p{font-size:17px;color:var(--ink-2);margin:0;max-width:27em}
+.step .eg{margin-top:22px;font:italic 400 21px/1.45 var(--serif);color:var(--ink);padding-left:18px;border-left:1.5px solid var(--ink);max-width:24em}
+.step .eg mark{background:color-mix(in srgb,var(--ink) 12%,transparent);color:inherit;padding:0 .12em;border-radius:3px}
+.sticky{position:sticky;top:0;height:100svh;display:grid;place-items:center}
+.sticky .phone{width:min(340px,30vw)}
+.sticky .scr img{opacity:0;transform:scale(1.035);transition:opacity .7s var(--ease),transform 1.2s var(--ease)}
+.sticky .scr img.on{opacity:1;transform:none}
+.dots{position:absolute;right:0;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:10px}
+.dots i{width:6px;height:6px;border-radius:50%;background:var(--faint);transition:background .3s,transform .3s}
+.dots i.on{background:var(--ink);transform:scale(1.4)}
+.mphone{display:none}
+@media(max-width:900px){
+  .story{grid-template-columns:1fr}
+  .sticky{display:none}
+  .steps{padding:0}
+  .step{min-height:auto;opacity:1;margin-bottom:90px}
+  .mphone{display:block;width:min(300px,78vw);margin:34px auto 0}
+}
+
+/* ---------- archives ---------- */
+.arch{background:var(--surface);border-block:1px solid var(--line)}
+.arch-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:70px;align-items:center}
+.pair{position:relative;height:640px}
+.pair .phone{position:absolute;width:280px}
+.pair .p1{left:0;top:0;transform:rotate(-3deg)}
+.pair .p2{left:200px;top:70px;transform:rotate(3deg)}
+.flow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 34px}
+.flow span{font:400 12px var(--mono);padding:7px 12px;border:1px solid var(--line-2);border-radius:999px;color:var(--ink-2);background:var(--bg)}
+.flow i{width:18px;height:1px;background:var(--line-2)}
+.bytes{border:1px solid var(--line);border-radius:18px;padding:22px;background:var(--bg)}
+.bytes .top-r{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:16px}
+.bytes .top-r b{font:500 13px var(--mono)}
+.bytes .top-r span{font:400 11.5px var(--mono);color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(32,1fr);gap:3px}
+.grid i{aspect-ratio:1;border-radius:2px;background:var(--cell);transition:background .5s,transform .5s var(--ease)}
+.grid i.on{background:var(--cell-on);transform:scale(.82)}
+.grid i.hdr{background:color-mix(in srgb,var(--ink) 30%,transparent)}
+.bytes .cap{display:flex;justify-content:space-between;margin-top:14px;font:400 11.5px var(--mono);color:var(--muted)}
+.bytes .cap b{color:var(--ink);font-weight:500}
+.facts{list-style:none;padding:0;margin:34px 0 0;display:grid;gap:0}
+.facts li{display:grid;grid-template-columns:150px 1fr;gap:20px;padding:15px 0;border-top:1px solid var(--line);font-size:15px;color:var(--ink-2)}
+.facts li b{font:500 12px/1.9 var(--mono);color:var(--ink)}
+.honest{margin-top:22px;font:400 12px/1.7 var(--mono);color:var(--muted)}
+@media(max-width:900px){
+  .arch-grid{grid-template-columns:1fr;gap:50px}
+  .pair{height:560px;max-width:420px;margin:0 auto;width:100%}
+  .pair .phone{width:min(240px,58vw)}
+  .pair .p2{left:auto;right:0}
+  .facts li{grid-template-columns:1fr;gap:4px}
+}
+
+/* ---------- principles ---------- */
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:28px 24px 26px;min-height:230px;display:flex;flex-direction:column;transition:transform .6s var(--ease),box-shadow .6s var(--ease)}
+.card:hover{transform:translateY(-4px);box-shadow:var(--shadow)}
+.card .ic{width:40px;height:40px;border-radius:12px;border:1px solid var(--line-2);display:grid;place-items:center;margin-bottom:auto}
+.card .ic svg{width:19px;height:19px;stroke:var(--ink);fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.card h4{font:600 19px/1.2 var(--sans);letter-spacing:-.02em;margin:34px 0 8px}
+.card p{margin:0;font-size:14.5px;color:var(--muted);line-height:1.55}
+@media(max-width:960px){.cards{grid-template-columns:1fr 1fr}}
+@media(max-width:560px){.cards{grid-template-columns:1fr}.card{min-height:auto}}
+
+/* ---------- languages strip ---------- */
+.langs{display:flex;flex-wrap:wrap;gap:8px;margin-top:40px}
+.langs span{font:400 13px var(--mono);padding:8px 14px;border-radius:999px;background:var(--surface);border:1px solid var(--line);color:var(--ink-2)}
+
+/* ---------- download ---------- */
+.dl{position:relative;overflow:hidden;border-radius:34px;background:var(--pill);color:var(--pill-ink);padding:80px 64px;display:grid;grid-template-columns:1fr auto;gap:50px;align-items:center}
+.dl h2{font:600 clamp(34px,4.6vw,60px)/1 var(--sans);letter-spacing:-.045em;margin:0 0 18px}
+.dl h2 .s{font:italic 400 1.1em/1 var(--serif)}
+.dl p{margin:0 0 32px;opacity:.7;font-size:17px;max-width:30em}
+.dl .btn{background:var(--pill-ink);color:var(--pill)}
+.dl .label{color:inherit;opacity:.55}
+.dl .spec{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:26px;font:400 12px var(--mono);opacity:.55}
+.qr{background:#fff;padding:16px;border-radius:20px;width:212px;text-align:center}
+.qr div{width:180px;height:180px;margin:0 auto}
+.qr div img,.qr div svg{width:100%;height:100%;image-rendering:pixelated}
+.qr span{display:block;margin-top:10px;font:400 11px var(--mono);color:#555}
+.dl .ring{position:absolute;right:-180px;bottom:-260px;width:620px;height:620px;border-radius:50%;border:1px solid currentColor;opacity:.08;pointer-events:none}
+.dl .ring.b{right:-100px;bottom:-180px;width:460px;height:460px}
+@media(max-width:860px){.dl{grid-template-columns:1fr;padding:56px 28px}.qr{display:none}}
+.steps-dl{list-style:none;padding:0;margin:56px 0 0;display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.steps-dl li{border-top:1px solid var(--line-2);padding-top:16px;font-size:14.5px;color:var(--ink-2)}
+.steps-dl li b{display:block;font:500 12px var(--mono);color:var(--ink);margin-bottom:6px}
+@media(max-width:760px){.steps-dl{grid-template-columns:1fr}}
+
+/* ---------- footer ---------- */
+footer{padding:70px 0 60px;border-top:1px solid var(--line);margin-top:150px}
+.fgrid{display:grid;grid-template-columns:1fr auto;gap:30px;align-items:end}
+footer .big{font:italic 400 clamp(30px,4vw,46px)/1.1 var(--serif);letter-spacing:-.01em;margin:0 0 10px}
+footer small{font:400 11.5px/1.8 var(--mono);color:var(--muted);display:block;max-width:56em}
+footer .links{display:flex;gap:18px;font:400 12px var(--mono);color:var(--muted)}
+footer .links a:hover{color:var(--ink)}
+@media(max-width:720px){.fgrid{grid-template-columns:1fr}}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}
+  .marq .row{animation:none}
+  .rv{opacity:1;transform:none}
+}
+</style>
+</head>
+<body>
+<div class="grain" aria-hidden="true"></div>
+
+<header class="top" id="top">
+  <div class="wrap bar">
+    <a class="brand" href="#"><img src="icon.png" alt="">frogity</a>
+    <nav class="nav">
+      <a href="#reading">reading</a>
+      <a href="#archives">offline libraries</a>
+      <a href="#principles">principles</a>
+      <a class="cta" href="#download">download</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+<!-- ============ HERO ============ -->
+<section class="wrap hero">
+  <div>
+    <div class="label fade">Android · free · works offline</div>
+    <h1><span class="ln"><span>Read anything.</span></span><span class="ln"><span><span class="s">Quietly.</span></span></span></h1>
+    <p class="lead fade d1">Frogity opens books, PDFs, documents and whole offline libraries, then gets out of the way. Tap a word to understand it, listen when your eyes are tired, and keep the passages worth keeping.</p>
+    <div class="acts fade d2">
+      <a class="btn" href="Frogity.apk" download data-apk>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>
+        Download for Android <small data-size>32 MB</small>
+      </a>
+      <a class="ghost" href="#reading">See how it reads ↓</a>
+    </div>
+    <div class="meta fade d3">
+      <span>No account</span><span>No ads</span><span>No tracking</span><span>Version <b data-ver>8o.10</b></span>
+    </div>
+  </div>
+
+  <div class="stage" id="stage" aria-hidden="true">
+    <div class="cover c1" data-depth="1.2"><img src="art/kells.webp" alt=""></div>
+    <div class="cover c2" data-depth="-.8"><img src="art/starry.webp" alt=""></div>
+    <div class="cover c3" data-depth="-1.4"><img src="art/merian.webp" alt=""></div>
+    <div class="cover c4" data-depth=".9"><img src="art/redon.webp" alt=""></div>
+    <div class="phone">
+      <div class="scr">
+        <picture><source srcset="shots/library-dark.webp" media="(prefers-color-scheme: dark)"><img src="shots/library-light.webp" alt="The Frogity library with books and an offline archive"></picture>
+      </div>
+    </div>
+    <div class="tag t1" data-depth="1.6">alice.epub · 38%</div>
+    <div class="tag t2" data-depth="-1.2">wikipedia_en.zim</div>
+  </div>
+  <div class="scroll-cue" aria-hidden="true"><span class="label">scroll</span><i></i></div>
+</section>
+
+<!-- ============ FORMATS ============ -->
+<div class="marq" aria-label="Supported formats">
+  <div class="row">
+    <span><b>.epub</b> books</span><span><b>.pdf</b> papers &amp; forms</span><span><b>.zim</b> Kiwix archives</span><span><b>.docx</b> documents</span><span><b>.md</b> notes</span><span><b>.html</b> saved pages</span><span><b>.txt</b> plain text</span><span><b>.odt</b> · <b>.rtf</b></span><span><b>.jpg</b> scans, read with OCR</span><span><b>.xlsx</b> · <b>.csv</b> sheets</span><span><b>.pptx</b> slides</span>
+    <span><b>.epub</b> books</span><span><b>.pdf</b> papers &amp; forms</span><span><b>.zim</b> Kiwix archives</span><span><b>.docx</b> documents</span><span><b>.md</b> notes</span><span><b>.html</b> saved pages</span><span><b>.txt</b> plain text</span><span><b>.odt</b> · <b>.rtf</b></span><span><b>.jpg</b> scans, read with OCR</span><span><b>.xlsx</b> · <b>.csv</b> sheets</span><span><b>.pptx</b> slides</span>
+  </div>
+</div>
+
+<!-- ============ READING STORY ============ -->
+<section class="blk" id="reading">
+  <div class="wrap">
+    <div class="head rv">
+      <div class="label">01 — Reading</div>
+      <h2>A page that helps <span class="s">without interrupting.</span></h2>
+      <p>Everything happens on the page you're reading: no tabs to switch to, no account to sign in to, and no connection needed once a language is downloaded.</p>
+    </div>
+    <div class="story">
+      <div class="steps" id="steps">
+        <div class="step" data-i="0">
+          <div class="n">i. the page</div>
+          <h3>Typeset for long reading.</h3>
+          <p>Books open with a calm serif, comfortable margins and your place remembered. PDFs keep their layout; everything else reflows to your phone.</p>
+          <div class="eg">“Alice was beginning to get very tired of sitting by her sister on the bank…”</div>
+          <div class="mphone phone"><div class="scr"><picture><source srcset="shots/reader-dark.webp" media="(prefers-color-scheme: dark)"><img loading="lazy" src="shots/reader-light.webp" alt="A book open in the reader"></picture></div></div>
+        </div>
+        <div class="step" data-i="1">
+          <div class="n">ii. select</div>
+          <h3>Grow a selection, one tap at a time.</h3>
+          <p>Hold a word, then widen it to the sentence or the whole paragraph. Save it as a highlight in a single tap.</p>
+          <div class="eg"><mark>“and what is the use of a book,” thought Alice, “without pictures or conversations?”</mark></div>
+          <div class="mphone phone"><div class="scr"><picture><source srcset="shots/select-dark.webp" media="(prefers-color-scheme: dark)"><img loading="lazy" src="shots/select-light.webp" alt="A sentence selected in the reader"></picture></div></div>
+        </div>
+        <div class="step" data-i="2">
+          <div class="n">iii. look up</div>
+          <h3>Tap any word. Understand it.</h3>
+          <p>Offline dictionaries for the languages you read: meaning, pronunciation and translation, right under your finger.</p>
+          <div class="eg">universally — <span style="font-style:normal;font-family:var(--mono);font-size:14px;color:var(--muted)">adv. by everyone, or by the vast majority of people</span></div>
+          <div class="mphone phone"><div class="scr"><picture><source srcset="shots/lookup-dark.webp" media="(prefers-color-scheme: dark)"><img loading="lazy" src="shots/lookup-light.webp" alt="A word looked up while reading"></picture></div></div>
+        </div>
+        <div class="step" data-i="3">
+          <div class="n">iv. listen</div>
+          <h3>Close your eyes. Keep going.</h3>
+          <p>Natural voices read aloud and keep playing with the screen off. The current sentence follows along, so you can switch back to reading at any time.</p>
+          <div class="mphone phone"><div class="scr"><picture><source srcset="shots/listen-dark.webp" media="(prefers-color-scheme: dark)"><img loading="lazy" src="shots/listen-light.webp" alt="Read-aloud playing"></picture></div></div>
+        </div>
+        <div class="step" data-i="4">
+          <div class="n">v. remember</div>
+          <h3>Who was that again?</h3>
+          <p>Frogity keeps track of the people in a book, but only up to where you've read, so nothing is spoiled. Each one comes with their other names, who they appear with, and where you last met them.</p>
+          <div class="mphone phone"><div class="scr"><picture><source srcset="shots/characters-dark.webp" media="(prefers-color-scheme: dark)"><img loading="lazy" src="shots/characters-light.webp" alt="Characters of the book so far"></picture></div></div>
+        </div>
+      </div>
+      <div class="sticky" aria-hidden="true">
+        <div class="phone" id="storyPhone">
+          <div class="scr">
+            <picture><source srcset="shots/reader-dark.webp" media="(prefers-color-scheme: dark)"><img class="on" src="shots/reader-light.webp" alt=""></picture>
+            <picture><source srcset="shots/select-dark.webp" media="(prefers-color-scheme: dark)"><img src="shots/select-light.webp" alt=""></picture>
+            <picture><source srcset="shots/lookup-dark.webp" media="(prefers-color-scheme: dark)"><img src="shots/lookup-light.webp" alt=""></picture>
+            <picture><source srcset="shots/listen-dark.webp" media="(prefers-color-scheme: dark)"><img src="shots/listen-light.webp" alt=""></picture>
+            <picture><source srcset="shots/characters-dark.webp" media="(prefers-color-scheme: dark)"><img src="shots/characters-light.webp" alt=""></picture>
+          </div>
+        </div>
+        <div class="dots" id="dots"><i class="on"></i><i></i><i></i><i></i><i></i></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ ARCHIVES ============ -->
+<section class="blk arch" id="archives">
+  <div class="wrap">
+    <div class="head rv">
+      <div class="label">02 — Offline libraries</div>
+      <h2>Whole libraries, <span class="s">opened in place.</span></h2>
+      <p>Frogity opens Kiwix <span class="mono" style="font-size:.9em">.zim</span> archives: Wikipedia, Wikibooks, Project Gutenberg, freeCodeCamp and thousands more. The archive sits on your shelf like a book. Search it, open an article, follow its links and come back.</p>
+    </div>
+    <div class="arch-grid">
+      <div class="pair rv">
+        <div class="phone p1" data-depth=".5"><div class="scr"><picture><source srcset="shots/archive-dark.webp" media="(prefers-color-scheme: dark)"><img loading="lazy" src="shots/archive-light.webp" alt="An offline archive open, with search and its front page"></picture></div></div>
+        <div class="phone p2" data-depth="-.5"><div class="scr"><picture><source srcset="shots/article-dark.webp" media="(prefers-color-scheme: dark)"><img loading="lazy" src="shots/article-light.webp" alt="An article from the archive in the reader"></picture></div></div>
+      </div>
+      <div class="rv">
+        <div class="flow"><span>pick a .zim</span><i></i><span>search</span><i></i><span>read</span><i></i><span>follow links</span><i></i><span>← back</span></div>
+        <div class="bytes" aria-label="Only the parts of the archive that are needed are read">
+          <div class="top-r"><b>wikipedia_en_all.zim</b><span data-arch>112 GB on disk</span></div>
+          <div class="grid" id="grid"></div>
+          <div class="cap"><span>read so far <b id="readKb">0 KB</b></span><span>copied <b>0 bytes</b></span></div>
+        </div>
+        <ul class="facts">
+          <li><b>Read in place</b><span>The file stays where you saved it. Frogity reads only the pieces each page needs, so a 100 GB archive opens as fast as a small one.</span></li>
+          <li><b>Searchable</b><span>Title search as you type, through the archive's own index, ignoring case and following redirects.</span></li>
+          <li><b>Real books</b><span>Gutenberg entries open as full EPUBs with chapters, ready for look-up, listening and highlights.</span></li>
+          <li><b>Linked</b><span>Links between articles stay links. Back returns to where you were.</span></li>
+        </ul>
+        <p class="honest">Supports archives made with Zstandard compression (Kiwix files from 2021 onward). Older xz-compressed files are not supported yet.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ PRINCIPLES ============ -->
+<section class="blk" id="principles">
+  <div class="wrap">
+    <div class="head rv">
+      <div class="label">03 — Principles</div>
+      <h2>Made to be <span class="s">left alone with.</span></h2>
+      <p>A reader should feel like a book, not a feed. Frogity has no account, no ads and nothing to sell you.</p>
+    </div>
+    <div class="cards">
+      <div class="card rv">
+        <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18" transform="rotate(45 12 12)"/><circle cx="12" cy="12" r="9"/></svg></div>
+        <h4>Free, without ads</h4><p>Every feature, for everyone. No subscriptions, no ads, no premium tier.</p>
+      </div>
+      <div class="card rv" style="transition-delay:.08s">
+        <div class="ic"><svg viewBox="0 0 24 24"><path d="M2 8.5a15 15 0 0 1 20 0M5.5 12a10 10 0 0 1 13 0M9 15.5a5 5 0 0 1 6 0"/><path d="M3 3l18 18"/></svg></div>
+        <h4>Works offline</h4><p>Dictionaries, voices and whole libraries live on your phone. Reading never needs a connection.</p>
+      </div>
+      <div class="card rv" style="transition-delay:.16s">
+        <div class="ic"><svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg></div>
+        <h4>Yours stays yours</h4><p>No account, no tracking. Your books, notes and highlights never leave the device.</p>
+      </div>
+      <div class="card rv" style="transition-delay:.24s">
+        <div class="ic"><svg viewBox="0 0 24 24"><path d="M4 5.5C4 4.7 4.7 4 5.5 4H10a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4zM20 5.5c0-.8-.7-1.5-1.5-1.5H14a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h6z"/></svg></div>
+        <h4>Any language</h4><p>The app speaks English, Spanish and French. Dictionaries and voices download for the languages you read.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ DOWNLOAD ============ -->
+<section class="wrap" id="download">
+  <div class="dl rv">
+    <div class="ring"></div><div class="ring b"></div>
+    <div>
+      <div class="label">04 — Get it</div>
+      <h2 style="margin-top:18px">Start with <span class="s">one page.</span></h2>
+      <p>Frogity is in early access. Download the Android app directly, then open a book, a PDF, or a .zim file from Kiwix.</p>
+      <a class="btn" href="Frogity.apk" download data-apk>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>
+        Download Frogity.apk <small data-size>32 MB</small>
+      </a>
+      <div class="spec"><span>version <span data-ver>8o.10</span></span><span>Android 7.0 and newer</span><span>English · Español · Français</span></div>
+    </div>
+    <div class="qr" aria-label="QR code to download on a phone"><div id="qr"></div><span>scan to download on your phone</span></div>
+  </div>
+  <ol class="steps-dl rv">
+    <li><b>1 · Download</b>Tap the button on your Android phone, or scan the code from a computer.</li>
+    <li><b>2 · Allow</b>Android asks once to allow installs from your browser. Accept, then tap Install.</li>
+    <li><b>3 · Read</b>Pick the languages you read. Frogity downloads their dictionaries and voices in the background.</li>
+  </ol>
+</section>
+</main>
+
+<footer>
+  <div class="wrap fgrid">
+    <div>
+      <p class="big">Read anything, quietly.</p>
+      <small>Frogity is independent software. Kiwix and ZIM belong to the openZIM project and Kiwix; Frogity is not affiliated with them. Cover art: Book of Kells (Trinity College Dublin), The Starry Night (Vincent van Gogh), Study of Capers, Gorse and a Beetle (Maria Sibylla Merian, CC0 · The Met), Bouquet of Flowers (Odilon Redon, CC0 · The Met). Zstandard decoding by fzstd (MIT).</small>
+    </div>
+    <div class="links"><a href="#reading">reading</a><a href="#archives">archives</a><a href="#download">download</a></div>
+  </div>
+</footer>
+
+<script src="qrcode.js"></script>
+<script>
+(() => {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // top bar
+  const top = document.getElementById('top');
+  const onScroll = () => top.classList.toggle('stuck', scrollY > 20);
+  addEventListener('scroll', onScroll, { passive: true }); onScroll();
+
+  // reveals
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('on'); io.unobserve(e.target); } }), { threshold: .15 });
+  document.querySelectorAll('.rv').forEach(el => io.observe(el));
+
+  // hero parallax: pointer + scroll
+  const stage = document.getElementById('stage');
+  const layers = [...document.querySelectorAll('[data-depth]')];
+  let px = 0, py = 0, tx = 0, ty = 0;
+  if (!reduce) {
+    addEventListener('pointermove', e => { tx = e.clientX / innerWidth - .5; ty = e.clientY / innerHeight - .5; }, { passive: true });
+    const tick = () => {
+      px += (tx - px) * .06; py += (ty - py) * .06;
+      const s = scrollY;
+      for (const el of layers) {
+        const d = parseFloat(el.dataset.depth);
+        const r = getComputedStyle(el).getPropertyValue('--r') || '0deg';
+        const inHero = stage.contains(el);
+        const y = inHero ? s * d * -.12 : 0;
+        el.style.translate = `${px * d * 22}px ${py * d * 22 + y}px`;
+        if (inHero && r) el.style.rotate = r;
+      }
+      const ph = stage.querySelector('.phone');
+      ph.style.transform = `rotateY(${-14 + px * 10}deg) rotateX(${6 - py * 8}deg) rotateZ(1deg) translateY(${s * -.05}px)`;
+      requestAnimationFrame(tick);
+    };
+    setTimeout(() => requestAnimationFrame(tick), 1700);
+  }
+  layers.forEach(el => { const r = getComputedStyle(el).getPropertyValue('--r'); if (r) el.style.rotate = r; });
+
+  // story: sticky phone follows the active step
+  const steps = [...document.querySelectorAll('.step')];
+  const imgs = [...document.querySelectorAll('#storyPhone .scr img')];
+  const dots = [...document.querySelectorAll('#dots i')];
+  const setStep = i => {
+    steps.forEach((s, j) => s.classList.toggle('on', j === i));
+    imgs.forEach((m, j) => m.classList.toggle('on', j === i));
+    dots.forEach((d, j) => d.classList.toggle('on', j === i));
+  };
+  const so = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) setStep(+e.target.dataset.i); }), { rootMargin: '-45% 0px -45% 0px' });
+  steps.forEach(s => so.observe(s));
+  setStep(0);
+
+  // archive byte grid: random pages light up as they are read
+  const grid = document.getElementById('grid');
+  const N = 32 * 9;
+  for (let i = 0; i < N; i++) { const c = document.createElement('i'); if (i < 2) c.className = 'hdr'; grid.appendChild(c); }
+  const cells = grid.children, readKb = document.getElementById('readKb');
+  let kb = 0, running = false;
+  const pages = [[40, 41], [173], [96, 97, 98], [250], [12], [205, 206], [131], [64], [281], [150, 151]];
+  const run = async () => {
+    if (running) return; running = true;
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+    while (true) {
+      for (const p of pages) {
+        for (const i of p) { cells[i].classList.add('on'); kb += 16; }
+        readKb.textContent = kb < 1024 ? kb + ' KB' : (kb / 1024).toFixed(1) + ' MB';
+        await sleep(reduce ? 0 : 520);
+      }
+      await sleep(2600);
+      for (const c of cells) c.classList.remove('on');
+      kb = 0; readKb.textContent = '0 KB';
+      await sleep(700);
+      if (reduce) { pages.flat().forEach(i => cells[i].classList.add('on')); readKb.textContent = '208 KB'; break; }
+    }
+  };
+  new IntersectionObserver((es, o) => { if (es[0].isIntersecting) { run(); o.disconnect(); } }, { threshold: .4 }).observe(grid);
+
+  // QR code for the APK
+  try {
+    const url = new URL('Frogity.apk', location.href).href;
+    const q = qrcode(0, 'M'); q.addData(url); q.make();
+    document.getElementById('qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+  } catch { document.querySelector('.qr')?.remove(); }
+
+  // live size/version from the deployed manifest
+  fetch('release.json').then(r => r.ok ? r.json() : null).then(j => {
+    if (!j) return;
+    document.querySelectorAll('[data-size]').forEach(e => e.textContent = j.size);
+    document.querySelectorAll('[data-ver]').forEach(e => e.textContent = j.version);
+  }).catch(() => {});
+})();
+</script>
+</body>
+</html>
