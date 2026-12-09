@@ -4,6 +4,7 @@ export default defineConfig({
   timeout: 30000,
   workers: 1,
   use: {
+    screenshot: 'only-on-failure',
     baseURL: 'http://localhost:5174',
     launchOptions: {
       executablePath: process.env.CHROMIUM_PATH || undefined,
