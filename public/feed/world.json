@@ -1,6 +1,6 @@
 {
  "v": 4,
- "built": "2026-12-09T18:05:47.554Z",
+ "built": "2026-12-10T08:56:25.836Z",
  "note": "Curated by Frogity; elections from Wikidata, refreshed through the day. Dates can move: check the organisers for the latest.",
  "events": [
   {
@@ -1578,7 +1578,7 @@
    "k": "election",
    "t": "Spanish general election",
    "w": "Spain",
-   "a": "2026-11-29",
+   "a": "2027-05-23",
    "cc": [
     "es"
    ],
@@ -2165,6 +2165,70 @@
   },
   {
    "k": "election",
+   "t": "Papua New Guinean general election",
+   "w": "Papua New Guinea",
+   "a": "2027-01-01",
+   "when": "2027",
+   "cc": [
+    "pg"
+   ],
+   "icon": {
+    "cc": "pg"
+   },
+   "level": "national",
+   "wiki": "Papua New Guinean general election",
+   "auto": true
+  },
+  {
+   "k": "election",
+   "t": "Slovak parliamentary election",
+   "w": "Slovakia",
+   "a": "2027-01-01",
+   "when": "2027",
+   "cc": [
+    "sk"
+   ],
+   "icon": {
+    "cc": "sk"
+   },
+   "level": "national",
+   "wiki": "Slovak parliamentary election",
+   "auto": true
+  },
+  {
+   "k": "election",
+   "t": "Tyrolean state election",
+   "w": "Austria",
+   "a": "2027-01-01",
+   "when": "2027",
+   "cc": [
+    "at"
+   ],
+   "icon": {
+    "cc": "at"
+   },
+   "level": "regional",
+   "wiki": "2027 Tyrolean state election",
+   "auto": true
+  },
+  {
+   "k": "election",
+   "t": "Guatemalan legislative election",
+   "w": "Guatemala",
+   "a": "2027-01-01",
+   "when": "2027",
+   "cc": [
+    "gt"
+   ],
+   "icon": {
+    "cc": "gt"
+   },
+   "level": "national",
+   "wiki": "2027 Guatemalan legislative election",
+   "auto": true
+  },
+  {
+   "k": "election",
    "t": "Serbian presidential election",
    "w": "Serbia",
    "a": "2027-01-01",
@@ -2177,6 +2241,22 @@
    },
    "level": "national",
    "wiki": "2027 Serbian presidential election",
+   "auto": true
+  },
+  {
+   "k": "election",
+   "t": "Gambian parliamentary election",
+   "w": "The Gambia",
+   "a": "2027-01-01",
+   "when": "2027",
+   "cc": [
+    "gm"
+   ],
+   "icon": {
+    "cc": "gm"
+   },
+   "level": "national",
+   "wiki": "2027 Gambian parliamentary election",
    "auto": true
   },
   {
@@ -2225,54 +2305,6 @@
    },
    "level": "national",
    "wiki": "2027 Slovenian presidential election",
-   "auto": true
-  },
-  {
-   "k": "election",
-   "t": "Papua New Guinean general election",
-   "w": "Papua New Guinea",
-   "a": "2027-01-01",
-   "when": "2027",
-   "cc": [
-    "pg"
-   ],
-   "icon": {
-    "cc": "pg"
-   },
-   "level": "national",
-   "wiki": "Papua New Guinean general election",
-   "auto": true
-  },
-  {
-   "k": "election",
-   "t": "Slovak parliamentary election",
-   "w": "Slovakia",
-   "a": "2027-01-01",
-   "when": "2027",
-   "cc": [
-    "sk"
-   ],
-   "icon": {
-    "cc": "sk"
-   },
-   "level": "national",
-   "wiki": "Slovak parliamentary election",
-   "auto": true
-  },
-  {
-   "k": "election",
-   "t": "Gambian parliamentary election",
-   "w": "The Gambia",
-   "a": "2027-01-01",
-   "when": "2027",
-   "cc": [
-    "gm"
-   ],
-   "icon": {
-    "cc": "gm"
-   },
-   "level": "national",
-   "wiki": "2027 Gambian parliamentary election",
    "auto": true
   },
   {
@@ -2573,7 +2605,7 @@
     "cc": "cm"
    },
    "level": "national",
-   "wiki": "2026 Cameroonian parliamentary election",
+   "wiki": "2027 Cameroonian parliamentary election",
    "auto": true
   },
   {
@@ -2709,36 +2741,6 @@
    },
    "level": "regional",
    "wiki": "Valencian regional election",
-   "auto": true
-  },
-  {
-   "k": "election",
-   "t": "Madrilenian regional election",
-   "w": "Spain",
-   "a": "2027-05-23",
-   "cc": [
-    "es"
-   ],
-   "icon": {
-    "cc": "es"
-   },
-   "level": "regional",
-   "wiki": "Madrilenian regional election",
-   "auto": true
-  },
-  {
-   "k": "election",
-   "t": "Cantabrian regional election",
-   "w": "Spain",
-   "a": "2027-05-23",
-   "cc": [
-    "es"
-   ],
-   "icon": {
-    "cc": "es"
-   },
-   "level": "regional",
-   "wiki": "Cantabrian regional election",
    "auto": true
   },
   {
@@ -3015,6 +3017,22 @@
   },
   {
    "k": "election",
+   "t": "Carinthian state election",
+   "w": "Austria",
+   "a": "2028-01-01",
+   "when": "2028",
+   "cc": [
+    "at"
+   ],
+   "icon": {
+    "cc": "at"
+   },
+   "level": "regional",
+   "wiki": "2028 Carinthian state election",
+   "auto": true
+  },
+  {
+   "k": "election",
    "t": "Hungarian presidential election",
    "w": "Hungary",
    "a": "2028-01-01",
@@ -3127,6 +3145,22 @@
   },
   {
    "k": "election",
+   "t": "Czech regional elections",
+   "w": "Czech Republic",
+   "a": "2028-01-01",
+   "when": "2028",
+   "cc": [
+    "cz"
+   ],
+   "icon": {
+    "cc": "cz"
+   },
+   "level": "regional",
+   "wiki": "2028 Czech regional elections",
+   "auto": true
+  },
+  {
+   "k": "election",
    "t": "Taiwanese legislative election",
    "w": "Taiwan",
    "a": "2028-01-01",
@@ -3155,6 +3189,22 @@
    },
    "level": "regional",
    "wiki": "2028 Lower Austrian state election",
+   "auto": true
+  },
+  {
+   "k": "election",
+   "t": "Philippine House of Representatives elections",
+   "w": "Philippines",
+   "a": "2028-01-01",
+   "when": "2028",
+   "cc": [
+    "ph"
+   ],
+   "icon": {
+    "cc": "ph"
+   },
+   "level": "regional",
+   "wiki": "2028 Philippine House of Representatives elections",
    "auto": true
   },
   {
@@ -3249,22 +3299,6 @@
   },
   {
    "k": "election",
-   "t": "Kazakh presidential election",
-   "w": "Kazakhstan",
-   "a": "2029-01-01",
-   "when": "2029",
-   "cc": [
-    "kz"
-   ],
-   "icon": {
-    "cc": "kz"
-   },
-   "level": "national",
-   "wiki": "2029 Kazakh presidential election",
-   "auto": true
-  },
-  {
-   "k": "election",
    "t": "Liberian parliamentary election",
    "w": "Liberia",
    "a": "2029-01-01",
@@ -3329,6 +3363,22 @@
   },
   {
    "k": "election",
+   "t": "Thuringian state election",
+   "w": "Germany",
+   "a": "2029-01-01",
+   "when": "2029",
+   "cc": [
+    "de"
+   ],
+   "icon": {
+    "cc": "de"
+   },
+   "level": "regional",
+   "wiki": "2029 Thuringian state election",
+   "auto": true
+  },
+  {
+   "k": "election",
    "t": "Brandenburg state election",
    "w": "Germany",
    "a": "2029-01-01",
@@ -3361,6 +3411,22 @@
   },
   {
    "k": "election",
+   "t": "Kazakh presidential election",
+   "w": "Kazakhstan",
+   "a": "2029-01-01",
+   "when": "2029",
+   "cc": [
+    "kz"
+   ],
+   "icon": {
+    "cc": "kz"
+   },
+   "level": "national",
+   "wiki": "2029 Kazakh presidential election",
+   "auto": true
+  },
+  {
+   "k": "election",
    "t": "Indian general election",
    "w": "India",
    "a": "2029-01-01",
@@ -3377,22 +3443,6 @@
   },
   {
    "k": "election",
-   "t": "Thuringian state election",
-   "w": "Germany",
-   "a": "2029-01-01",
-   "when": "2029",
-   "cc": [
-    "de"
-   ],
-   "icon": {
-    "cc": "de"
-   },
-   "level": "regional",
-   "wiki": "2029 Thuringian state election",
-   "auto": true
-  },
-  {
-   "k": "election",
    "t": "Saxony state election",
    "w": "Germany",
    "a": "2029-01-01",
@@ -3405,6 +3455,22 @@
    },
    "level": "regional",
    "wiki": "2029 Saxony state election",
+   "auto": true
+  },
+  {
+   "k": "election",
+   "t": "Austrian legislative election",
+   "w": "Austria",
+   "a": "2029-01-01",
+   "when": "2029",
+   "cc": [
+    "at"
+   ],
+   "icon": {
+    "cc": "at"
+   },
+   "level": "national",
+   "wiki": "2029 Austrian legislative election",
    "auto": true
   },
   {
