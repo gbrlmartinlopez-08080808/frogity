@@ -21,8 +21,15 @@ let onLine: ((l: string) => void) | null = null;
 
 const file = async (dir: string, name: string) => (await (await (await navigator.storage.getDirectory()).getDirectoryHandle(dir)).getFileHandle(name)).getFile();
 
-async function load(id: string) {
-  if (loadedId === id && session) return;
+/** the reader inside a voice that holds several ("en_US-arctic-medium#slt"): its number in the voice */
+let sid = 0;
+
+async function load(voice: string) {
+  const [id, speaker] = voice.split('#');
+  if (loadedId === id && session) {
+    sid = speaker ? cfg?.speaker_id_map?.[speaker] ?? 0 : 0;
+    return;
+  }
   loadedId = '';
   session = null;
   phon = null;
@@ -35,6 +42,7 @@ async function load(id: string) {
   const bytes = new Uint8Array(await (await file('piper', `${id}.onnx`)).arrayBuffer());
   session = await ort.InferenceSession.create(bytes, { executionProviders: ['wasm'], graphOptimizationLevel: 'all' });
   loadedId = id;
+  sid = speaker ? cfg!.speaker_id_map?.[speaker] ?? 0 : 0;
 }
 
 /** how long this phone takes per second of speech, measured on a real sentence once the voice is loaded */
@@ -97,7 +105,7 @@ async function say(text: string, rate: number): Promise<{ samples: Float32Array;
     // length_scale is the voice's own speed control: a faster voice keeps its natural pitch
     scales: new ort.Tensor('float32', Float32Array.from([cfg.inference.noise_scale, cfg.inference.length_scale / rate, cfg.inference.noise_w]), [3]),
   };
-  if (Object.keys(cfg.speaker_id_map ?? {}).length) feeds.sid = new ort.Tensor('int64', BigInt64Array.from([0n]), [1]);
+  if (Object.keys(cfg.speaker_id_map ?? {}).length) feeds.sid = new ort.Tensor('int64', BigInt64Array.from([BigInt(sid)]), [1]);
   const out = await session.run(feeds);
   const data = (out.output ?? Object.values(out)[0]).data as Float32Array;
   return { samples: new Float32Array(data), rate: cfg.audio.sample_rate };

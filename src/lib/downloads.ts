@@ -97,10 +97,9 @@ export function runPlan(): Promise<void> {
       await installPack(packs[k].id, (f) => reportJob('dicts', packs[k].label, 'dict', Math.round((k + f) * 100), packs.length * 100)).catch((e) => console.warn('dictionary download failed', packs[k].id, e));
     }
     if (packs.length) reportJob('dicts', '', 'dict', 1, 1, true);
-    for (const v of items.filter((x) => x.kind === 'voice')) {
+    // only voices the reader chose (a language with no choice yet is asked about the first time a book in it is listened to)
+    for (const v of items.filter((x) => x.kind === 'voice' && getState().settings.voiceByLang?.[x.lang])) {
       if (onCell()) break; // big: they wait for Wi-Fi (Listen still fetches a chosen voice when it is needed)
-      // the voice becomes the one that reads the language (unless the reader chose another already)
-      if (!getState().settings.voiceByLang?.[v.lang]) await updateSettings({ voiceByLang: { ...getState().settings.voiceByLang, [v.lang]: NEURAL_PREFIX + v.id } });
       await prepareVoice(v.id, false);
     }
   })().finally(() => {
@@ -110,9 +109,11 @@ export function runPlan(): Promise<void> {
 }
 
 /** Saves the plan chosen in the welcome (and starts it once the welcome is done). */
-export async function setPlan(langs: string[], o: { dicts: boolean; voices: boolean }) {
+export async function setPlan(langs: string[], o: { dicts: boolean; voices: boolean }, pickVoices = true) {
   const s = getState().settings;
   const byLang = { ...s.voiceByLang };
+  // (the welcome asks for each language's voice on its next step: nothing is chosen for the reader here)
+  if (!pickVoices) return updateSettings({ readLangs: langs, dlDicts: o.dicts, dlVoices: o.voices, voiceByLang: byLang });
   // no natural voices: the phone's own voice reads those languages, and that is the choice (not asked again)
   if (!o.voices) for (const l of langs) if (hasVoices(l) && !byLang[l]) byLang[l] = 'phone';
   // natural voices: the recommended one reads each language from now on (until it is on the phone, the phone's voice stands in,
@@ -138,19 +139,27 @@ export async function offerFor(lang: string): Promise<{ lang: string; items: DlI
   if (declined.includes(lang) || readLangs().includes(lang)) return null; // already in the plan (it downloads by itself)
   const s = getState().settings;
   const voices = s.dlVoices !== false && !(s.voiceByLang?.[lang] && !isNeural(s.voiceByLang[lang]));
-  const items = (await planItems([lang], { dicts: s.dlDicts !== false, voices })).filter((x) => !x.have && (x.kind === 'voice' || x.lang === lang || x.id.startsWith(lang + '_')));
+  const items = (await planItems([lang], { dicts: s.dlDicts !== false, voices })).filter((x) => (!x.have || (x.kind === 'voice' && !s.voiceByLang?.[lang])) && (x.kind === 'voice' || x.lang === lang || x.id.startsWith(lang + '_')));
   return items.length ? { lang, items } : null;
 }
 export async function declineOffer(lang: string) {
   const declined = (await db.get<string[]>('kv', DECLINED).catch(() => undefined)) ?? [];
   if (!declined.includes(lang)) await db.put('kv', DECLINED, [...declined, lang]);
 }
-/** Yes to a book's offer: its language joins the plan, and what was ticked downloads now. */
-export async function acceptOffer(lang: string, items: DlItem[]) {
+/**
+ * Yes to a book's offer: its language joins the plan, and what was ticked downloads now. `chosen` is the voice picked for the
+ * language (a natural voice, which downloads, or the phone's own).
+ */
+export async function acceptOffer(lang: string, items: DlItem[], chosen?: string) {
   const s = getState().settings;
   const langs = [...new Set([...readLangs(), lang])];
   const byLang = { ...s.voiceByLang };
-  const voice = items.find((x) => x.kind === 'voice');
+  let voice = items.find((x) => x.kind === 'voice');
+  if (chosen) {
+    byLang[lang] = chosen;
+    const nv = isNeural(chosen) ? NEURAL_VOICES.find((v) => NEURAL_PREFIX + v.id === chosen) : undefined;
+    voice = nv ? { kind: 'voice', id: nv.id, lang, label: nv.label, mb: nv.mb, have: false } : undefined;
+  }
   if (voice && !byLang[lang]) byLang[lang] = NEURAL_PREFIX + voice.id;
   if (!voice && hasVoices(lang) && !byLang[lang]) byLang[lang] = 'phone';
   await updateSettings({ readLangs: langs, voiceByLang: byLang });

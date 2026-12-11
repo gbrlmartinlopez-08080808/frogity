@@ -16,6 +16,25 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    v: '8.0.13',
+    date: '2026-12-11',
+    areas: [
+      {
+        dir: 'voices',
+        items: [
+          { file: 'your voice', what: 'The welcome asks which voice reads each of your languages: a woman’s or a man’s, then which one, or the phone’s own. Skipping the intro still asks.' },
+          { file: 'many voices', what: 'About 160 natural voices to choose from in English, Spanish, French, German, Italian and Portuguese, each with a sample to hear first.' },
+          { file: 'new language', what: 'A book in a new language asks which voice should read it, the same way, before anything downloads.' },
+          { file: 'how it works', what: 'A short note explains natural voices and the phone’s own, wherever you choose one.' },
+        ],
+      },
+      {
+        dir: 'library',
+        items: [{ file: 'liquid once', what: 'A book turned into Liquid stays that way: it is not converted again after the phone clears the app’s storage.' }],
+      },
+    ],
+  },
+  {
     v: '8.0.12',
     date: '2026-12-09',
     areas: [

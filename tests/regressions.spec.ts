@@ -1,8 +1,26 @@
 // @ts-nocheck
 import { test, expect } from '@playwright/test';
+
+/** "skip intro" now leads to what is kept on the phone and the reading voice: keep the plan, take the phone's voice, open the guide */
+const skipIntro = async (page) => {
+  await page.getByRole('button', { name: 'skip intro', exact: true }).click();
+  for (let i = 0; i < 8; i++) {
+    const guide = page.getByRole('button', { name: 'Open the short guide' });
+    if (await guide.isVisible().catch(() => false)) return guide.click();
+    await obNext(page);
+  }
+};
+/** one step of the welcome: on a voice step, first choose a voice (the phone's own) */
+const obNext = async (page) => {
+  const phone = page.locator('.vc-kinds button', { hasText: 'The phone’s voice' });
+  if (await phone.isVisible().catch(() => false)) await phone.click();
+  await page.locator('.ob-cta').click();
+  await page.waitForTimeout(450);
+};
+
 const openLibrary = async (page: import('@playwright/test').Page) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'skip intro', exact: true }).click();
+  await skipIntro(page);
   await expect(
     page.getByText('Welcome to Frogity', { exact: true }).first(),
   ).toBeVisible();
@@ -275,7 +293,7 @@ test('production web library and reader reopen offline', async ({
   context,
 }) => {
   await page.goto('http://localhost:4174/');
-  await page.getByRole('button', { name: 'skip intro', exact: true }).click();
+  await skipIntro(page);
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
   });
@@ -325,7 +343,7 @@ test('Word climb scoring handles repeated letters, and words do not repeat withi
 
 test('pulling past the end of a book finishes it and takes it off the shelf, with an Undo', async ({ page }) => {
   await page.goto('/');
-  await page.getByText('skip intro').click().catch(() => {});
+  await skipIntro(page).catch(() => {});
   await page.waitForTimeout(1000);
   const text = '# End test\n\n' + Array.from({ length: 40 }, (_, i) => `Paragraph ${i}. ` + 'A sentence that goes on for a while. '.repeat(8)).join('\n\n');
   await page.locator('input[type=file]:not([capture])').first().setInputFiles({ name: 'end-test.md', mimeType: 'text/markdown', buffer: Buffer.from(text) });
@@ -350,7 +368,7 @@ test('pulling past the end of a book finishes it and takes it off the shelf, wit
 
 test('a long book is cut into pieces, jumps land on text, and turning pages and back leaves it whole', async ({ page }) => {
   await page.goto('/');
-  await page.getByText('skip intro').click().catch(() => {});
+  await skipIntro(page).catch(() => {});
   await page.waitForTimeout(1000);
   const text = '# Long test\n\n' + Array.from({ length: 700 }, (_, i) => `Paragraph ${i}. ` + 'A sentence that goes on for a while. '.repeat(6)).join('\n\n');
   await page.locator('input[type=file]:not([capture])').first().setInputFiles({ name: 'long-test.md', mimeType: 'text/markdown', buffer: Buffer.from(text) });
@@ -414,4 +432,88 @@ test('a list of contents without page numbers is found once the whole book is th
   });
   expect(out.book).toBe('- h h p* p* p* p* - h p h p h p h p');
   expect(out.paper).toBe('h h h p h p');
+});
+
+test('a book is converted once: its Liquid view comes back with the library after the web storage is wiped', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => localStorage.setItem('vault:test', '1'));
+  await page.reload();
+  await page.getByRole('button', { name: 'skip intro', exact: true }).waitFor();
+  await page.evaluate(async () => {
+    const db = await import('/src/lib/db.ts');
+    await db.put('kv', 'settings', { name: 'reader' });
+    await db.put('cache', 'book1:lq16', { blocks: [{ t: 'p', html: 'kept view', page: 1 }], scanned: [] });
+    await db.put('cache', 'book1:search', 'quick to make again');
+    const v = await import('/src/lib/vault.ts');
+    await v.flush();
+  });
+  // the web storage is thrown away (as Android may do), the app starts again
+  await page.evaluate(() => new Promise<void>((ok) => { const r = indexedDB.deleteDatabase('quire'); r.onsuccess = r.onerror = r.onblocked = () => ok(); }));
+  await page.reload();
+  await page.waitForTimeout(1500);
+  const back = await page.evaluate(async () => {
+    const db = await import('/src/lib/db.ts');
+    return { view: await db.get('cache', 'book1:lq16'), search: await db.get('cache', 'book1:search') };
+  });
+  expect(back.view).toEqual({ blocks: [{ t: 'p', html: 'kept view', page: 1 }], scanned: [] });
+  expect(back.search).toBeUndefined();
+});
+
+test('the welcome asks for a reading voice for each language (woman, man or the phone), and a book in a new language asks again', async ({ page }) => {
+  test.setTimeout(90000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  // the dictionaries' list, as it is online
+  await page.route('**/dicts/index.json', (r) =>
+    r.fulfill({ json: { packs: ['en', 'es', 'fr', 'en_es', 'es_en', 'fr_en', 'en_fr'].map((id) => ({ id, from: id.split('_')[0], words: 1000, bytes: 4e6 })) } }),
+  );
+  await page.goto('/');
+  // skipping the intro still leads to what is kept on the phone, and then the voices
+  await page.getByRole('button', { name: 'skip intro', exact: true }).click();
+  await expect(page.getByText('What to keep on this phone.')).toBeVisible();
+  const chip = (n: string) => page.locator('.ob-keep .lang-chips button', { hasText: n });
+  if ((await chip('English').getAttribute('aria-pressed')) !== 'true') await chip('English').click();
+  if ((await chip('Español').getAttribute('aria-pressed')) !== 'true') await chip('Español').click();
+  await page.locator('.ob-cta').click();
+  await expect(page.getByRole('heading', { name: 'A voice for books in English.' })).toBeVisible();
+  await expect(page.locator('.vc-how')).toBeVisible(); // how voices work, explained
+  await page.waitForTimeout(1200); // (nothing is chosen for the reader in the meantime)
+  await expect(page.locator('.ob-cta')).toBeDisabled(); // a choice is needed
+  await expect(page.locator('.vc-kinds button.on')).toHaveCount(0);
+  await page.locator('.vc-kinds button', { hasText: 'A woman’s voice' }).click();
+  expect(await page.locator('.vc-list .voice-row').count()).toBeGreaterThan(20);
+  await expect(page.locator('.vc-list .vplay').first()).toBeVisible(); // each with a sample
+  await page.getByRole('radio', { name: /^Jenny/ }).click();
+  await expect(page.locator('.ob-cta')).toHaveText(/Next · Español/);
+  await page.locator('.ob-cta').click();
+  await expect(page.getByRole('heading', { name: 'A voice for books in Español.' })).toBeVisible();
+  await page.locator('.vc-kinds button', { hasText: 'A man’s voice' }).click();
+  await page.locator('.ob-cta').click();
+  await page.getByRole('button', { name: 'Open the short guide' }).click();
+  await page.waitForTimeout(800);
+  expect(await page.evaluate(async () => (await import('/src/lib/store.ts')).getState().settings.voiceByLang)).toEqual({
+    en: 'neural:en_GB-jenny_dioco-medium',
+    es: 'neural:es_ES-davefx-medium',
+  });
+  // a book in French: its dictionary and its voice are offered, and the voice is chosen the same way
+  await page.evaluate(async () => {
+    await (await import('/src/lib/db.ts')).put('kv', 'tour', 'done');
+    const t = Array.from({ length: 20 }, () => 'Le vieux pêcheur marchait sur la plage quand le soleil se cachait derrière les montagnes. Les enfants du village couraient vers lui pour écouter ses histoires sur la mer.').join('\n\n');
+    await (await import('/src/lib/library.ts')).importText('# Le pêcheur\n\n' + t, 'Le pêcheur');
+  });
+  await page.reload();
+  await page.getByRole('button', { name: 'Add', exact: true }).waitFor();
+  await page.evaluate(() => ([...document.querySelectorAll('.shelf-row')].find((r) => r.textContent?.includes('Le pêcheur')) as HTMLElement | undefined)?.click());
+  const offer = page.getByRole('dialog', { name: /This book is in Français/ });
+  await expect(offer).toBeVisible({ timeout: 10000 });
+  await expect(offer.locator('.pill', { hasText: 'Download' })).toBeDisabled(); // which voice, first
+  await offer.locator('.vc-kinds button', { hasText: 'A man’s voice' }).click();
+  await expect(offer.getByRole('radio', { name: /^Tom/ })).toBeVisible();
+  await offer.locator('.vc-kinds button', { hasText: 'The phone’s voice' }).click();
+  await offer.locator('.pill', { hasText: 'Download' }).click();
+  await page.waitForTimeout(600);
+  const s = await page.evaluate(async () => (await import('/src/lib/store.ts')).getState().settings);
+  expect(s.voiceByLang.fr).toBe('phone');
+  expect(s.readLangs).toContain('fr');
+  expect(errors).toEqual([]);
 });

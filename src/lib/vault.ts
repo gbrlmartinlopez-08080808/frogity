@@ -12,11 +12,18 @@ type Fs = typeof import('@capacitor/filesystem');
 type Entry = { f: string; t: 'j' | 'b'; s?: number; m?: string };
 type Index = Record<string, Entry>;
 
-/** What is copied (the 'cache' store is left out: everything in it can be made again). */
-export const MIRRORED = ['docs', 'files', 'blobs', 'kv', 'marks', 'days'] as const;
+/** What is copied. Of the 'cache' store only what takes long to make again (see `kept`). */
+export const MIRRORED = ['docs', 'files', 'blobs', 'kv', 'marks', 'days', 'cache'] as const;
 type Mirrored = (typeof MIRRORED)[number];
+/**
+ * The parts of the 'cache' store worth keeping: a book's Liquid view (and its pages while it is being made) and the pages read from
+ * pictures. Made again they would cost minutes per book, and a book is converted once, never again when it is opened. The rest
+ * (search text, catalogue pages) is quick to make and is not copied.
+ */
+export const kept = (key: string) => /:(lq\d+|ocr|ocrblocks|imgocr)$|^(lqpg|ocrpg):/.test(key);
 const ROOT = 'vault';
-const FORMAT = 1;
+/** 2: Liquid views and read pages are copied too */
+const FORMAT = 2;
 /** files bigger than this are not copied (a whole offline Wikipedia would fill the phone twice) */
 const MAX_BYTES = 400 * 1024 * 1024;
 const CHUNK = 3 * 1024 * 1024; // a multiple of 3, so the base64 pieces join up
@@ -58,6 +65,7 @@ function schedule(ms = 1500) {
 /** A write or delete of `key` in `store` went through. */
 export function touched(store: string, key: IDBValidKey | IDBKeyRange | undefined) {
   if (!isMirrored(store) || quiet || !vaultOn()) return;
+  if (store === 'cache' && typeof key === 'string' && !kept(key)) return;
   const cur = pending.get(store);
   if (cur === 'all') return;
   if (key === undefined || key instanceof IDBKeyRange) pending.set(store, 'all');
@@ -227,7 +235,8 @@ async function syncStore(store: Mirrored, keys: Set<string> | 'all') {
   const db = await dbMod();
   const idx = await loadIndex(store);
   const full = keys === 'all';
-  const list = full ? [...new Set([...Object.keys(idx), ...(await db.keys(store, ''))])] : [...keys];
+  let list = full ? [...new Set([...Object.keys(idx), ...(await db.keys(store, ''))])] : [...keys];
+  if (store === 'cache') list = list.filter(kept);
   let changed = false;
   for (const key of list) {
     try { if (await copyKey(store, key, idx, full)) changed = true; } catch (e) { console.warn('vault copy', store, key, e); }

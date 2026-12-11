@@ -13,8 +13,12 @@ export interface NeuralVoice {
   mb: number;
   /** light: smallest and fastest · standard: balanced (the default) · hd: richest, for recent phones */
   tier: Tier;
-  /** the one offered first for its language */
+  /** the one offered first for its language (and for its kind of voice: one woman, one man) */
   rec?: boolean;
+  /** a woman's or a man's voice (from the voice's own model card, or measured from its recording) */
+  g: 'f' | 'm';
+  /** the reader's number inside a voice that holds several ("…#name"), for its sample */
+  sid?: number;
 }
 
 export const TIER_INFO: Record<Tier, { label: string; hint: string }> = {
@@ -24,36 +28,183 @@ export const TIER_INFO: Record<Tier, { label: string; hint: string }> = {
 };
 
 /**
- * Languages the natural voices cover (the order they are listed in): the three Frogity reads aloud in its own voices. Books in other
+ * Languages the natural voices cover (the order they are listed in): the ones Frogity reads aloud in its own voices. Books in other
  * languages are read by the phone's own voice for them.
  */
 export const VOICE_LANGS: { code: string; label: string }[] = [
   { code: 'en', label: 'English' },
   { code: 'es', label: 'Español' },
   { code: 'fr', label: 'Français' },
+  { code: 'de', label: 'Deutsch' },
+  { code: 'it', label: 'Italiano' },
+  { code: 'pt', label: 'Português' },
 ];
 
 /** Only voices of good quality (medium and high): the low ones sounded robotic next to the phone's own. */
 export const NEURAL_VOICES: NeuralVoice[] = [
-  // English: a woman and a man in each accent, then the HD ones
-  { id: 'en_US-hfc_female-medium', label: 'Ava', note: 'warm, clear · US woman', lang: 'en-US', mb: 63, tier: 'standard', rec: true },
-  { id: 'en_US-ryan-medium', label: 'Ryan', note: 'steady narrator · US man', lang: 'en-US', mb: 63, tier: 'standard' },
-  { id: 'en_GB-jenny_dioco-medium', label: 'Jenny', note: 'friendly · British woman', lang: 'en-GB', mb: 63, tier: 'standard' },
-  { id: 'en_GB-alan-medium', label: 'Alan', note: 'calm · British man', lang: 'en-GB', mb: 63, tier: 'standard' },
-  { id: 'en_GB-alba-medium', label: 'Alba', note: 'gentle · Scottish woman', lang: 'en-GB', mb: 63, tier: 'standard' },
-  { id: 'en_GB-northern_english_male-medium', label: 'Neil', note: 'warm · northern English man', lang: 'en-GB', mb: 63, tier: 'standard' },
-  { id: 'en_US-lessac-high', label: 'Lessac HD', note: 'audiobook · US woman', lang: 'en-US', mb: 114, tier: 'hd' },
-  { id: 'en_US-ryan-high', label: 'Ryan HD', note: 'narrator · US man', lang: 'en-US', mb: 121, tier: 'hd' },
-  { id: 'en_GB-cori-high', label: 'Cori HD', note: 'British woman', lang: 'en-GB', mb: 114, tier: 'hd' },
-  // Spanish: Spain, Mexico and Argentina
-  { id: 'es_ES-davefx-medium', label: 'Dave', note: 'España · hombre', lang: 'es-ES', mb: 63, tier: 'standard', rec: true },
-  { id: 'es_MX-ald-medium', label: 'Ald', note: 'México · hombre', lang: 'es-MX', mb: 63, tier: 'standard' },
-  { id: 'es_MX-claude-high', label: 'Claude HD', note: 'México · mujer', lang: 'es-MX', mb: 63, tier: 'hd' },
-  { id: 'es_AR-daniela-high', label: 'Daniela HD', note: 'Argentina · mujer', lang: 'es-AR', mb: 114, tier: 'hd' },
-  // French
-  { id: 'fr_FR-siwis-medium', label: 'Siwis', note: 'français · femme', lang: 'fr-FR', mb: 63, tier: 'standard', rec: true },
-  { id: 'fr_FR-tom-medium', label: 'Tom', note: 'français · homme', lang: 'fr-FR', mb: 64, tier: 'standard' },
+  // the recommended woman's and man's voice of each language come first; voices with '#' are readers inside one shared voice file
+  { id: 'en_US-hfc_female-medium', label: 'Ava', note: 'US', lang: 'en-US', mb: 63, tier: 'standard', g: 'f', rec: true },
+  { id: 'en_US-ryan-medium', label: 'Ryan', note: 'US', lang: 'en-US', mb: 63, tier: 'standard', g: 'm', rec: true },
+  { id: 'en_US-amy-medium', label: 'Amy', note: 'US', lang: 'en-US', mb: 63, tier: 'standard', g: 'f' },
+  { id: 'en_US-kathleen-medium', label: 'Kathleen', note: 'US', lang: 'en-US', mb: 63, tier: 'standard', g: 'f' },
+  { id: 'en_US-kristin-medium', label: 'Kristin', note: 'US', lang: 'en-US', mb: 64, tier: 'standard', g: 'f' },
+  { id: 'en_US-lessac-medium', label: 'Lessac', note: 'US', lang: 'en-US', mb: 63, tier: 'standard', g: 'f' },
+  { id: 'en_US-ljspeech-medium', label: 'Linda', note: 'US', lang: 'en-US', mb: 64, tier: 'standard', g: 'f' },
+  { id: 'en_US-hifi_tts_92-medium', label: 'Hazel', note: 'US', lang: 'en-US', mb: 63, tier: 'standard', g: 'f' },
+  { id: 'en_US-hfc_male-medium', label: 'Hugo', note: 'US', lang: 'en-US', mb: 63, tier: 'standard', g: 'm' },
+  { id: 'en_US-joe-medium', label: 'Joe', note: 'US', lang: 'en-US', mb: 63, tier: 'standard', g: 'm' },
+  { id: 'en_US-john-medium', label: 'John', note: 'US', lang: 'en-US', mb: 64, tier: 'standard', g: 'm' },
+  { id: 'en_US-bryce-medium', label: 'Bryce', note: 'US', lang: 'en-US', mb: 64, tier: 'standard', g: 'm' },
+  { id: 'en_US-kusal-medium', label: 'Kusal', note: 'US', lang: 'en-US', mb: 63, tier: 'standard', g: 'm' },
+  { id: 'en_US-mike-medium', label: 'Mike', note: 'US', lang: 'en-US', mb: 63, tier: 'standard', g: 'm' },
+  { id: 'en_US-norman-medium', label: 'Norman', note: 'US', lang: 'en-US', mb: 64, tier: 'standard', g: 'm' },
+  { id: 'en_US-reza_ibrahim-medium', label: 'Reza', note: 'US', lang: 'en-US', mb: 64, tier: 'standard', g: 'm' },
+  { id: 'en_US-lessac-high', label: 'Lessac HD', note: 'US', lang: 'en-US', mb: 114, tier: 'hd', g: 'f' },
+  { id: 'en_US-ljspeech-high', label: 'Linda HD', note: 'US', lang: 'en-US', mb: 114, tier: 'hd', g: 'f' },
+  { id: 'en_US-ryan-high', label: 'Ryan HD', note: 'US', lang: 'en-US', mb: 121, tier: 'hd', g: 'm' },
+  { id: 'en_GB-jenny_dioco-medium', label: 'Jenny', note: 'British', lang: 'en-GB', mb: 63, tier: 'standard', g: 'f' },
+  { id: 'en_GB-cori-medium', label: 'Cori', note: 'British', lang: 'en-GB', mb: 63, tier: 'standard', g: 'f' },
+  { id: 'en_GB-cori-high', label: 'Cori HD', note: 'British', lang: 'en-GB', mb: 114, tier: 'hd', g: 'f' },
+  { id: 'en_GB-alan-medium', label: 'Alan', note: 'British', lang: 'en-GB', mb: 63, tier: 'standard', g: 'm' },
+  { id: 'en_GB-northern_english_male-medium', label: 'Neil', note: 'Northern English', lang: 'en-GB', mb: 63, tier: 'standard', g: 'm' },
+  { id: 'en_GB-alba-medium', label: 'Alba', note: 'Scottish', lang: 'en-GB', mb: 63, tier: 'standard', g: 'f' },
+  { id: 'es_ES-davefx-medium', label: 'Dave', note: 'España', lang: 'es-ES', mb: 63, tier: 'standard', g: 'm', rec: true },
+  { id: 'es_MX-ald-medium', label: 'Ald', note: 'México', lang: 'es-MX', mb: 63, tier: 'standard', g: 'm' },
+  { id: 'es_MX-claude-high', label: 'Claude HD', note: 'México', lang: 'es-MX', mb: 63, tier: 'hd', g: 'f' },
+  { id: 'es_AR-daniela-high', label: 'Daniela HD', note: 'Argentina', lang: 'es-AR', mb: 114, tier: 'hd', g: 'f' },
+  { id: 'fr_FR-siwis-medium', label: 'Siwis', note: 'France', lang: 'fr-FR', mb: 63, tier: 'standard', g: 'f', rec: true },
+  { id: 'fr_FR-tom-medium', label: 'Tom', note: 'France', lang: 'fr-FR', mb: 64, tier: 'standard', g: 'm', rec: true },
+  { id: 'de_DE-kerstin-medium', label: 'Kerstin', note: 'Deutschland', lang: 'de-DE', mb: 63, tier: 'standard', g: 'f', rec: true },
+  { id: 'de_DE-thorsten-medium', label: 'Thorsten', note: 'Deutschland', lang: 'de-DE', mb: 63, tier: 'standard', g: 'm', rec: true },
+  { id: 'de_DE-thorsten-high', label: 'Thorsten HD', note: 'Deutschland', lang: 'de-DE', mb: 114, tier: 'hd', g: 'm' },
+  { id: 'it_IT-paola-medium', label: 'Paola', note: 'Italia', lang: 'it-IT', mb: 63, tier: 'standard', g: 'f', rec: true },
+  { id: 'it_IT-serena-medium', label: 'Serena', note: 'Italia', lang: 'it-IT', mb: 64, tier: 'standard', g: 'f' },
+  { id: 'it_IT-serena-high', label: 'Serena HD', note: 'Italia', lang: 'it-IT', mb: 114, tier: 'hd', g: 'f' },
+  { id: 'pt_BR-faber-medium', label: 'Faber', note: 'Brasil', lang: 'pt-BR', mb: 63, tier: 'standard', g: 'm', rec: true },
+  { id: 'pt_BR-cadu-medium', label: 'Cadu', note: 'Brasil', lang: 'pt-BR', mb: 63, tier: 'standard', g: 'm' },
+  { id: 'pt_BR-jeff-medium', label: 'Jeff', note: 'Brasil', lang: 'pt-BR', mb: 63, tier: 'standard', g: 'm' },
+  { id: 'pt_PT-tugão-medium', label: 'Tugão', note: 'Portugal', lang: 'pt-PT', mb: 63, tier: 'standard', g: 'm' },
+  { id: 'en_US-arctic-medium#axb', label: 'Abby', note: 'US', lang: 'en-US', mb: 77, tier: 'standard', g: 'f', sid: 15 },
+  { id: 'en_US-arctic-medium#ljm', label: 'Bea', note: 'US', lang: 'en-US', mb: 77, tier: 'standard', g: 'f', sid: 11 },
+  { id: 'en_US-arctic-medium#clb', label: 'Clara', note: 'US', lang: 'en-US', mb: 77, tier: 'standard', g: 'f', sid: 4 },
+  { id: 'en_US-arctic-medium#rms', label: 'Adam', note: 'US', lang: 'en-US', mb: 77, tier: 'standard', g: 'm', sid: 1 },
+  { id: 'en_US-arctic-medium#fem', label: 'Ben', note: 'US', lang: 'en-US', mb: 77, tier: 'standard', g: 'm', sid: 10 },
+  { id: 'en_US-arctic-medium#jmk', label: 'Cal', note: 'US', lang: 'en-US', mb: 77, tier: 'standard', g: 'm', sid: 8 },
+  { id: 'en_US-arctic-medium#aew', label: 'Dan', note: 'US', lang: 'en-US', mb: 77, tier: 'standard', g: 'm', sid: 6 },
+  { id: 'en_US-arctic-medium#bdl', label: 'Eli', note: 'US', lang: 'en-US', mb: 77, tier: 'standard', g: 'm', sid: 7 },
+  { id: 'en_US-arctic-medium#ksp', label: 'Finn', note: 'US', lang: 'en-US', mb: 77, tier: 'standard', g: 'm', sid: 3 },
+  { id: 'en_US-libritts_r-medium#16', label: 'Daisy', note: 'US', lang: 'en-US', mb: 79, tier: 'standard', g: 'f', sid: 54 },
+  { id: 'en_US-libritts_r-medium#100', label: 'Edie', note: 'US', lang: 'en-US', mb: 79, tier: 'standard', g: 'f', sid: 60 },
+  { id: 'en_US-libritts_r-medium#4899', label: 'Freya', note: 'US', lang: 'en-US', mb: 79, tier: 'standard', g: 'f', sid: 29 },
+  { id: 'en_US-libritts_r-medium#2592', label: 'Gemma', note: 'US', lang: 'en-US', mb: 79, tier: 'standard', g: 'f', sid: 57 },
+  { id: 'en_US-libritts_r-medium#93', label: 'Hannah', note: 'US', lang: 'en-US', mb: 79, tier: 'standard', g: 'f', sid: 73 },
+  { id: 'en_US-libritts_r-medium#6544', label: 'Iris', note: 'US', lang: 'en-US', mb: 79, tier: 'standard', g: 'f', sid: 9 },
+  { id: 'en_US-libritts_r-medium#4356', label: 'June', note: 'US', lang: 'en-US', mb: 79, tier: 'standard', g: 'f', sid: 20 },
+  { id: 'en_US-libritts_r-medium#6371', label: 'Kate', note: 'US', lang: 'en-US', mb: 79, tier: 'standard', g: 'f', sid: 61 },
+  { id: 'en_US-libritts_r-medium#7704', label: 'Gus', note: 'US', lang: 'en-US', mb: 79, tier: 'standard', g: 'm', sid: 36 },
+  { id: 'en_US-libritts_r-medium#7874', label: 'Hal', note: 'US', lang: 'en-US', mb: 79, tier: 'standard', g: 'm', sid: 50 },
+  { id: 'en_US-libritts_r-medium#8498', label: 'Ian', note: 'US', lang: 'en-US', mb: 79, tier: 'standard', g: 'm', sid: 22 },
+  { id: 'en_US-libritts_r-medium#7314', label: 'Jack', note: 'US', lang: 'en-US', mb: 79, tier: 'standard', g: 'm', sid: 43 },
+  { id: 'en_US-libritts_r-medium#922', label: 'Kit', note: 'US', lang: 'en-US', mb: 79, tier: 'standard', g: 'm', sid: 5 },
+  { id: 'en_US-libritts_r-medium#1638', label: 'Leo', note: 'US', lang: 'en-US', mb: 79, tier: 'standard', g: 'm', sid: 7 },
+  { id: 'en_US-libritts_r-medium#5935', label: 'Max', note: 'US', lang: 'en-US', mb: 79, tier: 'standard', g: 'm', sid: 48 },
+  { id: 'en_US-libritts_r-medium#2053', label: 'Ned', note: 'US', lang: 'en-US', mb: 79, tier: 'standard', g: 'm', sid: 52 },
+  { id: 'en_GB-vctk-medium#p317', label: 'Lena', note: 'British & Irish', lang: 'en-GB', mb: 77, tier: 'standard', g: 'f', sid: 36 },
+  { id: 'en_GB-vctk-medium#p307', label: 'Maya', note: 'British & Irish', lang: 'en-GB', mb: 77, tier: 'standard', g: 'f', sid: 49 },
+  { id: 'en_GB-vctk-medium#p310', label: 'Nora', note: 'British & Irish', lang: 'en-GB', mb: 77, tier: 'standard', g: 'f', sid: 27 },
+  { id: 'en_GB-vctk-medium#p248', label: 'Olive', note: 'British & Irish', lang: 'en-GB', mb: 77, tier: 'standard', g: 'f', sid: 87 },
+  { id: 'en_GB-vctk-medium#p240', label: 'Pippa', note: 'British & Irish', lang: 'en-GB', mb: 77, tier: 'standard', g: 'f', sid: 86 },
+  { id: 'en_GB-vctk-medium#p236', label: 'Quinn', note: 'British & Irish', lang: 'en-GB', mb: 77, tier: 'standard', g: 'f', sid: 1 },
+  { id: 'en_GB-vctk-medium#p305', label: 'Rose', note: 'British & Irish', lang: 'en-GB', mb: 77, tier: 'standard', g: 'f', sid: 40 },
+  { id: 'en_GB-vctk-medium#p351', label: 'Sadie', note: 'British & Irish', lang: 'en-GB', mb: 77, tier: 'standard', g: 'f', sid: 44 },
+  { id: 'en_GB-vctk-medium#p254', label: 'Oscar', note: 'British & Irish', lang: 'en-GB', mb: 77, tier: 'standard', g: 'm', sid: 76 },
+  { id: 'en_GB-vctk-medium#p237', label: 'Paul', note: 'British & Irish', lang: 'en-GB', mb: 77, tier: 'standard', g: 'm', sid: 102 },
+  { id: 'en_GB-vctk-medium#p284', label: 'Rex', note: 'British & Irish', lang: 'en-GB', mb: 77, tier: 'standard', g: 'm', sid: 20 },
+  { id: 'en_GB-vctk-medium#p256', label: 'Sam', note: 'British & Irish', lang: 'en-GB', mb: 77, tier: 'standard', g: 'm', sid: 104 },
+  { id: 'en_GB-vctk-medium#p347', label: 'Theo', note: 'British & Irish', lang: 'en-GB', mb: 77, tier: 'standard', g: 'm', sid: 32 },
+  { id: 'en_GB-vctk-medium#p281', label: 'Vic', note: 'British & Irish', lang: 'en-GB', mb: 77, tier: 'standard', g: 'm', sid: 13 },
+  { id: 'en_GB-vctk-medium#p334', label: 'Will', note: 'British & Irish', lang: 'en-GB', mb: 77, tier: 'standard', g: 'm', sid: 29 },
+  { id: 'en_GB-vctk-medium#p316', label: 'Alex', note: 'British & Irish', lang: 'en-GB', mb: 77, tier: 'standard', g: 'm', sid: 47 },
+  { id: 'en_GB-aru-medium#04', label: 'Tess', note: 'British', lang: 'en-GB', mb: 77, tier: 'standard', g: 'f', sid: 11 },
+  { id: 'en_GB-aru-medium#07', label: 'Una', note: 'British', lang: 'en-GB', mb: 77, tier: 'standard', g: 'f', sid: 10 },
+  { id: 'en_GB-aru-medium#03', label: 'Vera', note: 'British', lang: 'en-GB', mb: 77, tier: 'standard', g: 'f', sid: 0 },
+  { id: 'en_GB-aru-medium#08', label: 'Wren', note: 'British', lang: 'en-GB', mb: 77, tier: 'standard', g: 'f', sid: 5 },
+  { id: 'en_GB-aru-medium#02', label: 'Bo', note: 'British', lang: 'en-GB', mb: 77, tier: 'standard', g: 'm', sid: 9 },
+  { id: 'en_GB-aru-medium#01', label: 'Cole', note: 'British', lang: 'en-GB', mb: 77, tier: 'standard', g: 'm', sid: 3 },
+  { id: 'en_GB-aru-medium#05', label: 'Drew', note: 'British', lang: 'en-GB', mb: 77, tier: 'standard', g: 'm', sid: 7 },
+  { id: 'en_GB-aru-medium#12', label: 'Ed', note: 'British', lang: 'en-GB', mb: 77, tier: 'standard', g: 'm', sid: 8 },
+  { id: 'en_GB-semaine-medium#poppy', label: 'Zoe', note: 'British', lang: 'en-GB', mb: 77, tier: 'standard', g: 'f', sid: 3 },
+  { id: 'en_GB-semaine-medium#prudence', label: 'Ada', note: 'British', lang: 'en-GB', mb: 77, tier: 'standard', g: 'f', sid: 0 },
+  { id: 'en_GB-semaine-medium#spike', label: 'Fred', note: 'British', lang: 'en-GB', mb: 77, tier: 'standard', g: 'm', sid: 1 },
+  { id: 'en_GB-semaine-medium#obadiah', label: 'Gil', note: 'British', lang: 'en-GB', mb: 77, tier: 'standard', g: 'm', sid: 2 },
+  { id: 'en_US-l2arctic-medium#HJK', label: 'Beth', note: 'Korean accent', lang: 'en-US', mb: 77, tier: 'standard', g: 'f', sid: 11 },
+  { id: 'en_US-l2arctic-medium#SVBI', label: 'Cleo', note: 'Hindi accent', lang: 'en-US', mb: 77, tier: 'standard', g: 'f', sid: 2 },
+  { id: 'en_US-l2arctic-medium#YDCK', label: 'Dora', note: 'Korean accent', lang: 'en-US', mb: 77, tier: 'standard', g: 'f', sid: 15 },
+  { id: 'en_US-l2arctic-medium#LXC', label: 'Ella', note: 'Mandarin accent', lang: 'en-US', mb: 77, tier: 'standard', g: 'f', sid: 12 },
+  { id: 'en_US-l2arctic-medium#ZHAA', label: 'Faye', note: 'Arabic accent', lang: 'en-US', mb: 77, tier: 'standard', g: 'f', sid: 3 },
+  { id: 'en_US-l2arctic-medium#SKA', label: 'Gwen', note: 'Arabic accent', lang: 'en-US', mb: 77, tier: 'standard', g: 'f', sid: 23 },
+  { id: 'en_US-l2arctic-medium#MBMPS', label: 'Holly', note: 'Spanish accent', lang: 'en-US', mb: 77, tier: 'standard', g: 'f', sid: 7 },
+  { id: 'en_US-l2arctic-medium#NJS', label: 'Ivy', note: 'Spanish accent', lang: 'en-US', mb: 77, tier: 'standard', g: 'f', sid: 17 },
+  { id: 'en_US-l2arctic-medium#TNI', label: 'Jade', note: 'Hindi accent', lang: 'en-US', mb: 77, tier: 'standard', g: 'f', sid: 9 },
+  { id: 'en_US-l2arctic-medium#NCC', label: 'Lily', note: 'Mandarin accent', lang: 'en-US', mb: 77, tier: 'standard', g: 'f', sid: 13 },
+  { id: 'en_US-l2arctic-medium#ERMS', label: 'Hank', note: 'Spanish accent', lang: 'en-US', mb: 77, tier: 'standard', g: 'm', sid: 6 },
+  { id: 'en_US-l2arctic-medium#HKK', label: 'Joel', note: 'Korean accent', lang: 'en-US', mb: 77, tier: 'standard', g: 'm', sid: 16 },
+  { id: 'en_US-l2arctic-medium#EBVS', label: 'Kurt', note: 'Spanish accent', lang: 'en-US', mb: 77, tier: 'standard', g: 'm', sid: 22 },
+  { id: 'en_US-l2arctic-medium#ABA', label: 'Lou', note: 'Arabic accent', lang: 'en-US', mb: 77, tier: 'standard', g: 'm', sid: 21 },
+  { id: 'en_US-l2arctic-medium#TXHC', label: 'Mark', note: 'Mandarin accent', lang: 'en-US', mb: 77, tier: 'standard', g: 'm', sid: 0 },
+  { id: 'en_US-l2arctic-medium#YKWK', label: 'Nate', note: 'Korean accent', lang: 'en-US', mb: 77, tier: 'standard', g: 'm', sid: 14 },
+  { id: 'en_US-l2arctic-medium#TLV', label: 'Otis', note: 'Vietnamese accent', lang: 'en-US', mb: 77, tier: 'standard', g: 'm', sid: 5 },
+  { id: 'en_US-l2arctic-medium#HQTV', label: 'Pete', note: 'Vietnamese accent', lang: 'en-US', mb: 77, tier: 'standard', g: 'm', sid: 8 },
+  { id: 'en_US-l2arctic-medium#ASI', label: 'Ray', note: 'Hindi accent', lang: 'en-US', mb: 77, tier: 'standard', g: 'm', sid: 10 },
+  { id: 'en_US-l2arctic-medium#RRBI', label: 'Seth', note: 'Hindi accent', lang: 'en-US', mb: 77, tier: 'standard', g: 'm', sid: 19 },
+  { id: 'es_ES-sharvard-medium#F', label: 'Lucía', note: 'España', lang: 'es-ES', mb: 77, tier: 'standard', g: 'f', sid: 1, rec: true },
+  { id: 'es_ES-sharvard-medium#M', label: 'Mario', note: 'España', lang: 'es-ES', mb: 77, tier: 'standard', g: 'm', sid: 0 },
+  { id: 'fr_FR-upmc-medium#jessica', label: 'Jessica', note: 'France', lang: 'fr-FR', mb: 77, tier: 'standard', g: 'f', sid: 0 },
+  { id: 'fr_FR-upmc-medium#pierre', label: 'Pierre', note: 'France', lang: 'fr-FR', mb: 77, tier: 'standard', g: 'm', sid: 1 },
+  { id: 'fr_FR-mls-medium#6128', label: 'Amélie', note: 'France', lang: 'fr-FR', mb: 77, tier: 'standard', g: 'f', sid: 14 },
+  { id: 'fr_FR-mls-medium#1649', label: 'Brigitte', note: 'France', lang: 'fr-FR', mb: 77, tier: 'standard', g: 'f', sid: 22 },
+  { id: 'fr_FR-mls-medium#10620', label: 'Camille', note: 'France', lang: 'fr-FR', mb: 77, tier: 'standard', g: 'f', sid: 34 },
+  { id: 'fr_FR-mls-medium#1329', label: 'Chloé', note: 'France', lang: 'fr-FR', mb: 77, tier: 'standard', g: 'f', sid: 43 },
+  { id: 'fr_FR-mls-medium#14', label: 'Élise', note: 'France', lang: 'fr-FR', mb: 77, tier: 'standard', g: 'f', sid: 48 },
+  { id: 'fr_FR-mls-medium#103', label: 'Inès', note: 'France', lang: 'fr-FR', mb: 77, tier: 'standard', g: 'f', sid: 47 },
+  { id: 'fr_FR-mls-medium#9854', label: 'Léa', note: 'France', lang: 'fr-FR', mb: 77, tier: 'standard', g: 'f', sid: 39 },
+  { id: 'fr_FR-mls-medium#1474', label: 'Manon', note: 'France', lang: 'fr-FR', mb: 77, tier: 'standard', g: 'f', sid: 3 },
+  { id: 'fr_FR-mls-medium#10827', label: 'Margaux', note: 'France', lang: 'fr-FR', mb: 77, tier: 'standard', g: 'f', sid: 29 },
+  { id: 'fr_FR-mls-medium#13142', label: 'Noémie', note: 'France', lang: 'fr-FR', mb: 77, tier: 'standard', g: 'f', sid: 31 },
+  { id: 'fr_FR-mls-medium#12823', label: 'Pauline', note: 'France', lang: 'fr-FR', mb: 77, tier: 'standard', g: 'f', sid: 18 },
+  { id: 'fr_FR-mls-medium#12709', label: 'Sophie', note: 'France', lang: 'fr-FR', mb: 77, tier: 'standard', g: 'f', sid: 4 },
+  { id: 'fr_FR-mls-medium#7423', label: 'Antoine', note: 'France', lang: 'fr-FR', mb: 77, tier: 'standard', g: 'm', sid: 5 },
+  { id: 'fr_FR-mls-medium#6856', label: 'Bastien', note: 'France', lang: 'fr-FR', mb: 77, tier: 'standard', g: 'm', sid: 45 },
+  { id: 'fr_FR-mls-medium#1590', label: 'Clément', note: 'France', lang: 'fr-FR', mb: 77, tier: 'standard', g: 'm', sid: 27 },
+  { id: 'fr_FR-mls-medium#10058', label: 'Denis', note: 'France', lang: 'fr-FR', mb: 77, tier: 'standard', g: 'm', sid: 46 },
+  { id: 'fr_FR-mls-medium#9242', label: 'Émile', note: 'France', lang: 'fr-FR', mb: 77, tier: 'standard', g: 'm', sid: 6 },
+  { id: 'fr_FR-mls-medium#5764', label: 'Félix', note: 'France', lang: 'fr-FR', mb: 77, tier: 'standard', g: 'm', sid: 16 },
+  { id: 'fr_FR-mls-medium#8582', label: 'Gaspard', note: 'France', lang: 'fr-FR', mb: 77, tier: 'standard', g: 'm', sid: 36 },
+  { id: 'fr_FR-mls-medium#1840', label: 'Hugo', note: 'France', lang: 'fr-FR', mb: 77, tier: 'standard', g: 'm', sid: 0 },
+  { id: 'fr_FR-mls-medium#10065', label: 'Jules', note: 'France', lang: 'fr-FR', mb: 77, tier: 'standard', g: 'm', sid: 13 },
+  { id: 'fr_FR-mls-medium#8102', label: 'Louis', note: 'France', lang: 'fr-FR', mb: 77, tier: 'standard', g: 'm', sid: 35 },
+  { id: 'fr_FR-mls-medium#7377', label: 'Marius', note: 'France', lang: 'fr-FR', mb: 77, tier: 'standard', g: 'm', sid: 40 },
+  { id: 'fr_FR-mls-medium#13177', label: 'Noé', note: 'France', lang: 'fr-FR', mb: 77, tier: 'standard', g: 'm', sid: 33 },
+  { id: 'de_DE-mls-medium#3885', label: 'Anna', note: 'Deutschland', lang: 'de-DE', mb: 77, tier: 'standard', g: 'f', sid: 15 },
+  { id: 'de_DE-mls-medium#5424', label: 'Berta', note: 'Deutschland', lang: 'de-DE', mb: 77, tier: 'standard', g: 'f', sid: 12 },
+  { id: 'de_DE-mls-medium#3990', label: 'Clara', note: 'Deutschland', lang: 'de-DE', mb: 77, tier: 'standard', g: 'f', sid: 10 },
+  { id: 'de_DE-mls-medium#1649', label: 'Dora', note: 'Deutschland', lang: 'de-DE', mb: 77, tier: 'standard', g: 'f', sid: 26 },
+  { id: 'de_DE-mls-medium#589', label: 'Elke', note: 'Deutschland', lang: 'de-DE', mb: 77, tier: 'standard', g: 'f', sid: 30 },
+  { id: 'de_DE-mls-medium#9639', label: 'Frieda', note: 'Deutschland', lang: 'de-DE', mb: 77, tier: 'standard', g: 'f', sid: 19 },
+  { id: 'de_DE-mls-medium#12899', label: 'Greta', note: 'Deutschland', lang: 'de-DE', mb: 77, tier: 'standard', g: 'f', sid: 40 },
+  { id: 'de_DE-mls-medium#20', label: 'Hanna', note: 'Deutschland', lang: 'de-DE', mb: 77, tier: 'standard', g: 'f', sid: 38 },
+  { id: 'de_DE-mls-medium#3503', label: 'Anton', note: 'Deutschland', lang: 'de-DE', mb: 77, tier: 'standard', g: 'm', sid: 7 },
+  { id: 'de_DE-mls-medium#12415', label: 'Bernd', note: 'Deutschland', lang: 'de-DE', mb: 77, tier: 'standard', g: 'm', sid: 16 },
+  { id: 'de_DE-mls-medium#253', label: 'Carl', note: 'Deutschland', lang: 'de-DE', mb: 77, tier: 'standard', g: 'm', sid: 39 },
+  { id: 'de_DE-mls-medium#6880', label: 'Dieter', note: 'Deutschland', lang: 'de-DE', mb: 77, tier: 'standard', g: 'm', sid: 47 },
+  { id: 'de_DE-mls-medium#5055', label: 'Emil', note: 'Deutschland', lang: 'de-DE', mb: 77, tier: 'standard', g: 'm', sid: 6 },
+  { id: 'de_DE-mls-medium#9132', label: 'Fritz', note: 'Deutschland', lang: 'de-DE', mb: 77, tier: 'standard', g: 'm', sid: 9 },
+  { id: 'de_DE-mls-medium#5753', label: 'Georg', note: 'Deutschland', lang: 'de-DE', mb: 77, tier: 'standard', g: 'm', sid: 11 },
+  { id: 'de_DE-mls-medium#3494', label: 'Hans', note: 'Deutschland', lang: 'de-DE', mb: 77, tier: 'standard', g: 'm', sid: 20 },
 ];
+
+/** the voice file a voice lives in: several readers can share one ("en_US-arctic-medium#slt" → "en_US-arctic-medium") */
+export const modelOf = (id: VoiceId) => id.split('#')[0];
 
 /** The voice offered first for a language (light on slow phones). */
 export const recommendedFor = (lang: string, tier: Tier = 'standard') => NEURAL_VOICES.find((v) => v.lang.slice(0, 2) === lang && v.tier === tier && (v.rec || tier !== 'standard')) ?? NEURAL_VOICES.find((v) => v.lang.slice(0, 2) === lang && v.rec) ?? NEURAL_VOICES.find((v) => v.lang.slice(0, 2) === lang);
@@ -74,7 +225,8 @@ const RUNTIME: { name: string; urls: string[] }[] = [
 const HF2 = 'https://huggingface.co/rhasspy/piper-voices/resolve/main';
 
 /** A short recording of the voice (about 5 s), streamed when you tap ▶ — no download of the voice needed. */
-export const sampleUrl = (id: VoiceId) => `https://huggingface.co/rhasspy/piper-voices/resolve/main/${voicePath(id).split('/').slice(0, -1).join('/')}/samples/speaker_0.mp3`;
+export const sampleUrl = (id: VoiceId) =>
+  `https://huggingface.co/rhasspy/piper-voices/resolve/main/${voicePath(modelOf(id)).split('/').slice(0, -1).join('/')}/samples/speaker_${NEURAL_VOICES.find((v) => v.id === id)?.sid ?? 0}.mp3`;
 
 /** en_US-ryan-medium → en/en_US/ryan/medium/en_US-ryan-medium */
 const voicePath = (id: string) => {
@@ -112,6 +264,8 @@ export async function neuralStored(): Promise<string[]> {
     const d = await dir('piper', true);
     const out: string[] = [];
     for await (const k of d.keys()) if (k.endsWith('.onnx') && (await has(d, `${k}.json`))) out.push(k.slice(0, -5));
+    // every reader of a voice file that is on the phone is ready too
+    for (const v of NEURAL_VOICES) if (v.id.includes('#') && out.includes(modelOf(v.id))) out.push(v.id);
     return out;
   } catch {
     return [];
@@ -159,14 +313,15 @@ function ensureRuntime(bump: (n: number) => void) {
 
 const inflight = new Map<VoiceId, { p: Promise<void>; subs: Set<(f: number) => void> }>();
 /** Downloads a voice (and the engine, the first time). Asked for again while it is downloading, the same download is shared. */
-export function neuralDownload(id: VoiceId, onProgress: (fraction: number) => void): Promise<void> {
+export function neuralDownload(voice: VoiceId, onProgress: (fraction: number) => void): Promise<void> {
+  const id = modelOf(voice);
   let job = inflight.get(id);
   if (!job) {
     const subs = new Set<(f: number) => void>();
     const tell = (f: number) => subs.forEach((s) => s(f));
     const p = (async () => {
       const needRt = !(await runtimeReady());
-      const total = (needRt ? 29_300_000 : 0) + (NEURAL_VOICES.find((v) => v.id === id)?.mb ?? 63) * 1_000_000;
+      const total = (needRt ? 29_300_000 : 0) + (NEURAL_VOICES.find((v) => modelOf(v.id) === id)?.mb ?? 63) * 1_000_000;
       let got = 0;
       const bump = (n: number) => tell(Math.min(0.99, (got += n) / total));
       if (needRt) await ensureRuntime(bump);
@@ -184,9 +339,11 @@ export function neuralDownload(id: VoiceId, onProgress: (fraction: number) => vo
   return j.p.finally(() => j.subs.delete(onProgress));
 }
 /** a voice that is downloading right now */
-export const neuralDownloading = (id: VoiceId) => inflight.has(id);
+export const neuralDownloading = (id: VoiceId) => inflight.has(modelOf(id));
 
-export async function neuralRemove(id: VoiceId) {
+/** Removes a voice's file (and with it every reader that shares it). */
+export async function neuralRemove(voice: VoiceId) {
+  const id = modelOf(voice);
   try {
     const d = await dir('piper');
     await d.removeEntry(`${id}.onnx`).catch(() => {});

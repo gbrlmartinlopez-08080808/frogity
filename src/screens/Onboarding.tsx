@@ -2,6 +2,7 @@ import { tr } from '../lib/i18n';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useStore, updateSettings } from '../lib/store';
 import { detectLang } from '../lib/voices';
+import { VoiceChooser, VoiceHow, voicesOf } from '../ui/VoiceChooser';
 import { LangChips } from '../ui/LangChips';
 import { displayName } from '../lib/cheer';
 import { lightsFor, renderGlobe } from '../lib/globe';
@@ -314,15 +315,12 @@ function KeepPanel({ value, onChange }: { value: { langs: string[]; dicts: boole
       {voices.length > 0 && (
         <div className="ob-remind">
           <div className="grow">
-            <b>{tr('Natural voices')}</b>
-            <small className="mono">
-              {value.voices ? `${voices.map((v) => `${v.label} (${langLabel(v.lang)})`).join(' · ')} · ${totalMb(voices)} MB · ${tr('on Wi-Fi')}` : tr('off · the phone’s own voice reads')}
-            </small>
+            <b>{tr('Reading voices')}</b>
+            <small className="mono">{tr('next: a woman’s or a man’s voice for each language, or the phone’s own')}</small>
           </div>
-          <Toggle on={value.voices} label="Natural voices" onChange={(v) => onChange({ ...value, voices: v })} />
         </div>
       )}
-      <small className="mono ob-keep-note">{tr('A book in another language offers its own when you open it. Voices can be changed in Listen or Settings.')}</small>
+      <small className="mono ob-keep-note">{tr('A book in another language offers its own when you open it, and asks which voice should read it.')}</small>
     </div>
   );
 }
@@ -351,11 +349,12 @@ const STEPS: StepDef[] = [
     body: (_n, goal) => `${goal} minutes a day is about ${Math.round((goal * 365) / 60)} hours a year — a few very good books.`,
     cta: 'Set my goal',
   },
-  { id: 'keep', title: () => 'What to keep on this phone.', body: () => 'Pick the languages you read in. Their dictionaries and natural voices download once, in the background, and then work offline.', cta: 'Keep these' },
+  { id: 'keep', title: () => 'What to keep on this phone.', body: () => 'Pick the languages you read in. Their dictionaries and the voices you choose download once, in the background, and then work offline.', cta: 'Keep these' },
+  { id: 'voice', title: () => 'Your reading voice.', body: () => '', cta: 'Use this voice' },
   { id: 'ready', title: (n) => (n ? `${n}, day one starts now.` : 'Day one starts now.'), body: () => 'Your first light is blinking. Pick a book, or begin with the short guide. Everything stays on your phone.', cta: '' },
 ];
 
-const GLOW: [string, string][] = [['#1b3cff', '#e8cf9a'], ['#e8cf9a', '#ff9bb0'], ['#7a4cff', '#e8cf9a'], ['#1fa2e8', '#ffd23f'], ['#1b3cff', '#7de0c0'], ['#ff7a3c', '#ffd23f'], ['#ffd23f', '#1b3cff'], ['#7a4cff', '#1fa2e8'], ['#ffc93c', '#ff7a3c'], ['#1b3cff', '#ffd23f'], ['#7de0c0', '#1b3cff'], ['#ffd23f', '#1b3cff']];
+const GLOW: [string, string][] = [['#1b3cff', '#e8cf9a'], ['#e8cf9a', '#ff9bb0'], ['#7a4cff', '#e8cf9a'], ['#1fa2e8', '#ffd23f'], ['#1b3cff', '#7de0c0'], ['#ff7a3c', '#ffd23f'], ['#ffd23f', '#1b3cff'], ['#7a4cff', '#1fa2e8'], ['#ffc93c', '#ff7a3c'], ['#1b3cff', '#ffd23f'], ['#7de0c0', '#1b3cff'], ['#ff7a3c', '#7de0c0'], ['#ffd23f', '#1b3cff']];
 
 export function Onboarding({ onDone }: { onDone: (f: Finish) => void }) {
   const settings = useStore((s) => s.settings);
@@ -371,6 +370,11 @@ export function Onboarding({ onDone }: { onDone: (f: Finish) => void }) {
   const step = STEPS[i];
   // until the reader picks, the plan is their reading language and English
   const keepLangs = keep.langs.length ? keep.langs : [...new Set([lang, 'en'])].filter((l) => PLAN_LANGS.includes(l));
+  // the languages a voice is chosen for (those with natural voices), one after the other on the voice step
+  const voiceLangs = keepLangs.filter((l) => voicesOf(l).length > 0);
+  const [vi, setVi] = useState(0);
+  const vlang = voiceLangs[Math.min(vi, voiceLangs.length - 1)];
+  const at = (id: string) => STEPS.findIndex((x) => x.id === id);
   const name = displayName(draft || settings.name);
   const scroller = useRef<HTMLDivElement>(null);
   // Each step is centred in the screen's height *without* the keyboard: when the keyboard opens or closes (tapping the
@@ -389,11 +393,22 @@ export function Onboarding({ onDone }: { onDone: (f: Finish) => void }) {
   }, []);
 
   const go = (d: number) => {
-    const n = Math.max(0, Math.min(STEPS.length - 1, i + d));
+    // the voice step goes through its languages first
+    if (step.id === 'voice' && ((d > 0 && vi < voiceLangs.length - 1) || (d < 0 && vi > 0))) {
+      tap('select');
+      setDir(d);
+      setVi(vi + d);
+      scroller.current?.scrollTo(0, 0);
+      return;
+    }
+    let n = Math.max(0, Math.min(STEPS.length - 1, i + d));
+    // no language with natural voices: nothing to choose
+    if (STEPS[n].id === 'voice' && !voiceLangs.length) n = Math.max(0, Math.min(STEPS.length - 1, n + d));
+    if (STEPS[n].id === 'voice') setVi(d > 0 ? 0 : voiceLangs.length - 1);
     if (n === i) return;
     tap('select');
     if (step.id === 'name') updateSettings({ name: draft.trim() || 'reader' });
-    if (step.id === 'keep' && d > 0) void setPlan(keepLangs, keep);
+    if (step.id === 'keep' && d > 0) void setPlan(keepLangs, { ...keep, voices: true }, !voiceLangs.length);
     setDir(d);
     setI(n);
     scroller.current?.scrollTo(0, 0);
@@ -420,6 +435,7 @@ export function Onboarding({ onDone }: { onDone: (f: Finish) => void }) {
       case 'streak':
         return <StreakStage name={name} />;
       case 'keep':
+      case 'voice':
         return null;
       case 'goal':
         return <GlobeStage n={Math.max(3, Math.round(settings.dailyGoal / 5))} />;
@@ -448,8 +464,21 @@ export function Onboarding({ onDone }: { onDone: (f: Finish) => void }) {
         <div className="ob-page" key={step.id} data-dir={dir}>
           {stage && <div className="ob-stage">{stage}</div>}
           {step.id === 'hello' && <img className="ob-mark" src="./mark.png" alt="" width={56} height={56} />}
-          <h1>{step.title(name)}</h1>
-          <p className="ob-body">{step.body(name, settings.dailyGoal)}</p>
+          <h1>{step.id === 'voice' && vlang ? `${tr('A voice for books in')} ${langLabel(vlang)}.` : step.title(name)}</h1>
+          {step.id === 'voice' ? (
+            <p className="ob-body">
+              {tr('Choose a woman’s or a man’s voice, then the one you like best — or the phone’s own.')}
+              {voiceLangs.length > 1 && <small className="mono ob-vcount"> {vi + 1} / {voiceLangs.length}</small>}
+            </p>
+          ) : (
+            <p className="ob-body">{step.body(name, settings.dailyGoal)}</p>
+          )}
+          {step.id === 'voice' && vlang && (
+            <div className="ob-voice">
+              <VoiceHow />
+              <VoiceChooser key={vlang} lang={vlang} value={settings.voiceByLang?.[vlang]} onChange={(v) => updateSettings({ voiceByLang: { ...settings.voiceByLang, [vlang]: v } })} />
+            </div>
+          )}
 
           {step.id === 'name' && (
             <form
@@ -521,13 +550,25 @@ export function Onboarding({ onDone }: { onDone: (f: Finish) => void }) {
           </>
         ) : (
           <>
-            <button className="ob-cta" onClick={() => go(1)}>
-              {step.cta} <Icon name="right" size={18} stroke={2.4} />
+            <button className="ob-cta" onClick={() => go(1)} disabled={step.id === 'voice' && !!vlang && !settings.voiceByLang?.[vlang]}>
+              {step.id === 'voice' && vi < voiceLangs.length - 1 ? `${tr('Next')} · ${langLabel(voiceLangs[vi + 1])}` : step.cta} <Icon name="right" size={18} stroke={2.4} />
             </button>
             {step.id === 'name' ? (
               <button className="ob-link mono" onClick={() => { setDraft(''); go(1); }}>{tr("skip — just “reader”")}</button>
             ) : (
-              <button className="ob-link mono" onClick={() => onDone('guide')} style={{ visibility: i < 2 ? 'visible' : 'hidden' }}>{tr("skip intro")}</button>
+              // (skipping the intro still leads to what is kept on the phone and the voices: those are the reader's to decide)
+              <button
+                className="ob-link mono"
+                onClick={() => {
+                  tap('select');
+                  setDir(1);
+                  setI(at('keep'));
+                  scroller.current?.scrollTo(0, 0);
+                }}
+                style={{ visibility: i < at('goal') ? 'visible' : 'hidden' }}
+              >
+                {tr('skip intro')}
+              </button>
             )}
           </>
         )}

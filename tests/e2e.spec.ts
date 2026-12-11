@@ -2,6 +2,24 @@
 // End to end, as a reader would: onboarding and the tour, every kind of file opening, and the word flow (select → define →
 // highlight → remove). Any uncaught error on the way fails the test.
 import { test, expect } from '@playwright/test';
+
+/** "skip intro" now leads to what is kept on the phone and the reading voice: keep the plan, take the phone's voice, open the guide */
+const skipIntro = async (page) => {
+  await page.getByRole('button', { name: 'skip intro', exact: true }).click();
+  for (let i = 0; i < 8; i++) {
+    const guide = page.getByRole('button', { name: 'Open the short guide' });
+    if (await guide.isVisible().catch(() => false)) return guide.click();
+    await obNext(page);
+  }
+};
+/** one step of the welcome: on a voice step, first choose a voice (the phone's own) */
+const obNext = async (page) => {
+  const phone = page.locator('.vc-kinds button', { hasText: 'The phone’s voice' });
+  if (await phone.isVisible().catch(() => false)) await phone.click();
+  await page.locator('.ob-cta').click();
+  await page.waitForTimeout(450);
+};
+
 import path from 'node:path';
 import fs from 'node:fs';
 
@@ -29,7 +47,7 @@ test('onboarding with the guide, then the tour to its end', async ({ page }) => 
   test.setTimeout(60000);
   const errors = watch(page);
   await page.goto('/');
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < 22; i++) {
     const name = page.getByRole('textbox', { name: 'Your name' });
     if (await name.isVisible().catch(() => false)) await name.fill('Ada');
     const guide = page.getByRole('button', { name: 'Open the short guide' });
@@ -37,8 +55,7 @@ test('onboarding with the guide, then the tour to its end', async ({ page }) => 
       await guide.click();
       break;
     }
-    await page.locator('.ob-cta').click();
-    await page.waitForTimeout(450);
+    await obNext(page);
   }
   await expect(page.getByRole('heading', { name: 'Welcome to Frogity', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
@@ -57,14 +74,13 @@ test('onboarding with the guide, then the tour to its end', async ({ page }) => 
 
 test('explore on my own: an empty shelf, no guide and no sample', async ({ page }) => {
   await page.goto('/');
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < 22; i++) {
     const own = page.getByRole('button', { name: 'explore on my own' });
     if (await own.isVisible().catch(() => false)) {
       await own.click();
       break;
     }
-    await page.locator('.ob-cta').click();
-    await page.waitForTimeout(450);
+    await obNext(page);
   }
   await page.waitForTimeout(800);
   expect(await page.evaluate(async () => (await import('/src/lib/store.ts')).getState().docs.length)).toBe(0);
@@ -74,7 +90,7 @@ test('every kind of file opens in the reader without an error', async ({ page })
   test.setTimeout(120000);
   const errors = watch(page);
   await page.goto('/');
-  await page.getByRole('button', { name: 'skip intro', exact: true }).click();
+  await skipIntro(page);
   // the welcome guide is saved to the shelf before the page is reloaded
   await expect.poll(() => page.evaluate(async () => (await (await import('/src/lib/db.ts')).all('docs')).length), { timeout: 15000 }).toBe(1);
   await page.evaluate(async () => (await import('/src/lib/db.ts')).put('kv', 'tour', 'done'));
@@ -98,7 +114,7 @@ test('select a word: define it, highlight it, tap the highlight and remove it', 
   test.setTimeout(60000);
   const errors = watch(page);
   await page.goto('/');
-  await page.getByRole('button', { name: 'skip intro', exact: true }).click();
+  await skipIntro(page);
   await page.evaluate(async () => (await import('/src/lib/db.ts')).put('kv', 'tour', 'done'));
   await page.reload();
   await page.getByRole('button', { name: 'Add', exact: true }).waitFor();
@@ -126,7 +142,7 @@ test('a passage is only ever highlighted once: again is refused, overlapping joi
   test.setTimeout(60000);
   const errors = watch(page);
   await page.goto('/');
-  await page.getByRole('button', { name: 'skip intro', exact: true }).click();
+  await skipIntro(page);
   await page.evaluate(async () => {
     const db = await import('/src/lib/db.ts');
     await db.put('kv', 'tour', 'done');
@@ -197,7 +213,7 @@ test('a passage is only ever highlighted once: again is refused, overlapping joi
 
 test('highlights saved twice by an earlier version become one when the book opens', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'skip intro', exact: true }).click();
+  await skipIntro(page);
   await page.evaluate(async () => (await import('/src/lib/db.ts')).put('kv', 'tour', 'done'));
   await page.reload();
   await page.getByRole('button', { name: 'Add', exact: true }).waitFor();
@@ -270,7 +286,7 @@ test('Liquid: a list of contents stays a list, and its entries and the Contents 
   expect(entries.length).toBeGreaterThanOrEqual(9);
   expect(list.filter((b) => b.t === 'h' && /^Contents$/.test(b.text))).toHaveLength(1);
   // in the reader
-  await page.getByRole('button', { name: 'skip intro', exact: true }).click();
+  await skipIntro(page);
   await page.evaluate(async () => {
     const db = await import('/src/lib/db.ts');
     await db.put('kv', 'tour', 'done');
@@ -325,7 +341,7 @@ const longBook = () =>
 
 async function openFresh(page) {
   await page.goto('/');
-  await page.getByRole('button', { name: 'skip intro', exact: true }).click();
+  await skipIntro(page);
   await page.evaluate(async () => {
     const db = await import('/src/lib/db.ts');
     await db.put('kv', 'tour', 'done');
@@ -496,15 +512,21 @@ test('the first book in a language asks for its voice once; the choice holds for
   };
   await listen('Primero');
   await expect(page.getByText('A voice for books in Español')).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Dave/ })).toBeVisible();
+  // a woman's or a man's voice first, then which one (each with a sample), or the phone's own; nothing is kept until it is confirmed
+  await page.locator('.vc-kinds button', { hasText: 'A man’s voice' }).click();
+  await expect(page.getByRole('radio', { name: /^Dave/ })).toBeVisible();
+  await page.locator('.vc-kinds button', { hasText: 'A woman’s voice' }).click();
+  await expect(page.getByRole('radio', { name: /^Lucía/ })).toBeVisible();
+  expect(await page.locator('.vc-list .voice-row').count()).toBeGreaterThan(2);
+  expect(await page.evaluate(async () => (await import('/src/lib/store.ts')).getState().settings.voiceByLang ?? {})).toEqual({ en: 'phone' }); // (English was chosen in the welcome)
   // the play button is a rounded rectangle, a little smaller than before
   const box = await page.locator('.listen-ctrl .big').boundingBox();
   expect(box!.width).toBeGreaterThan(box!.height);
   expect(box!.height).toBeLessThan(50);
-  await page.getByRole('button', { name: /^Automatic/ }).click();
+  await page.locator('.vc-kinds button', { hasText: 'The phone’s voice' }).click();
+  await page.getByRole('button', { name: 'Use the phone’s voice' }).click();
   await page.waitForTimeout(600);
-  expect(await page.evaluate(async () => (await import('/src/lib/store.ts')).getState().settings.voiceByLang)).toEqual({ es: 'phone' });
-  await page.keyboard.press('Escape');
+  expect(await page.evaluate(async () => (await import('/src/lib/store.ts')).getState().settings.voiceByLang)).toEqual({ en: 'phone', es: 'phone' });
   await page.waitForTimeout(1200);
   // another Spanish book: not asked again
   await listen('Segundo');
@@ -518,10 +540,12 @@ test('the first book in a language asks for its voice once; the choice holds for
   await row.click();
   await expect(page.getByText('Voice for each language').last()).toBeVisible();
   await page.getByRole('radio', { name: 'Français' }).click();
-  await expect(page.getByRole('button', { name: /^Siwis/ }).first()).toBeVisible();
-  await page.getByRole('button', { name: /^Automatic/ }).click();
+  await page.locator('.vc-kinds button', { hasText: 'A woman’s voice' }).click();
+  await expect(page.getByRole('radio', { name: /^Siwis/ }).first()).toBeVisible();
+  await page.locator('.vc-kinds button', { hasText: 'The phone’s voice' }).click();
+  await page.getByRole('button', { name: 'Use the phone’s voice' }).click();
   await page.waitForTimeout(400);
-  expect(await page.evaluate(async () => (await import('/src/lib/store.ts')).getState().settings.voiceByLang)).toEqual({ es: 'phone', fr: 'phone' });
+  expect(await page.evaluate(async () => (await import('/src/lib/store.ts')).getState().settings.voiceByLang)).toEqual({ en: 'phone', es: 'phone', fr: 'phone' });
   await noCrash(page);
   expect(errors).toEqual([]);
 });

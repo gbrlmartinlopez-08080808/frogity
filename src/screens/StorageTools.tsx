@@ -101,8 +101,11 @@ export function StorageTools() {
           disabled={busy}
           onClick={() =>
             void run(async () => {
+              // (books' Liquid views and pages read from pictures stay: a book is converted once, never again)
+              const { kept } = await import('../lib/vault');
+              const drop = (await db.keys('cache', '')).filter((k) => !kept(k));
               await db.batch(['cache'], (tx) => {
-                tx.objectStore('cache').clear();
+                for (const k of drop) tx.objectStore('cache').delete(k);
               });
               toast('Rebuildable cache cleared');
             })
