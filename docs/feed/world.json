@@ -1,6 +1,6 @@
 {
  "v": 4,
- "built": "2026-12-14T04:01:19.460Z",
+ "built": "2026-12-14T21:11:13.361Z",
  "note": "Curated by Frogity; elections from Wikidata, refreshed through the day. Dates can move: check the organisers for the latest.",
  "events": [
   {
@@ -2212,6 +2212,38 @@
   },
   {
    "k": "election",
+   "t": "Kenyan presidential election",
+   "w": "Kenya",
+   "a": "2027-01-01",
+   "when": "2027",
+   "cc": [
+    "ke"
+   ],
+   "icon": {
+    "cc": "ke"
+   },
+   "level": "national",
+   "wiki": "2027 Kenyan presidential election",
+   "auto": true
+  },
+  {
+   "k": "election",
+   "t": "Slovenian presidential election",
+   "w": "Slovenia",
+   "a": "2027-01-01",
+   "when": "2027",
+   "cc": [
+    "si"
+   ],
+   "icon": {
+    "cc": "si"
+   },
+   "level": "national",
+   "wiki": "2027 Slovenian presidential election",
+   "auto": true
+  },
+  {
+   "k": "election",
    "t": "Papua New Guinean general election",
    "w": "Papua New Guinea",
    "a": "2027-01-01",
@@ -2260,22 +2292,6 @@
   },
   {
    "k": "election",
-   "t": "Guatemalan legislative election",
-   "w": "Guatemala",
-   "a": "2027-01-01",
-   "when": "2027",
-   "cc": [
-    "gt"
-   ],
-   "icon": {
-    "cc": "gt"
-   },
-   "level": "national",
-   "wiki": "2027 Guatemalan legislative election",
-   "auto": true
-  },
-  {
-   "k": "election",
    "t": "Gambian parliamentary election",
    "w": "The Gambia",
    "a": "2027-01-01",
@@ -2292,34 +2308,18 @@
   },
   {
    "k": "election",
-   "t": "Kenyan presidential election",
-   "w": "Kenya",
+   "t": "Guatemalan legislative election",
+   "w": "Guatemala",
    "a": "2027-01-01",
    "when": "2027",
    "cc": [
-    "ke"
+    "gt"
    ],
    "icon": {
-    "cc": "ke"
+    "cc": "gt"
    },
    "level": "national",
-   "wiki": "2027 Kenyan presidential election",
-   "auto": true
-  },
-  {
-   "k": "election",
-   "t": "Slovenian presidential election",
-   "w": "Slovenia",
-   "a": "2027-01-01",
-   "when": "2027",
-   "cc": [
-    "si"
-   ],
-   "icon": {
-    "cc": "si"
-   },
-   "level": "national",
-   "wiki": "2027 Slovenian presidential election",
+   "wiki": "2027 Guatemalan legislative election",
    "auto": true
   },
   {
@@ -2564,21 +2564,6 @@
   },
   {
    "k": "election",
-   "t": "New South Wales state election",
-   "w": "Australia",
-   "a": "2027-01-30",
-   "cc": [
-    "au"
-   ],
-   "icon": {
-    "cc": "au"
-   },
-   "level": "regional",
-   "wiki": "2027 New South Wales state election",
-   "auto": true
-  },
-  {
-   "k": "election",
    "t": "German presidential election",
    "w": "Germany",
    "a": "2027-01-30",
@@ -2590,6 +2575,21 @@
    },
    "level": "national",
    "wiki": "2027 German presidential election",
+   "auto": true
+  },
+  {
+   "k": "election",
+   "t": "New South Wales state election",
+   "w": "Australia",
+   "a": "2027-01-30",
+   "cc": [
+    "au"
+   ],
+   "icon": {
+    "cc": "au"
+   },
+   "level": "regional",
+   "wiki": "2027 New South Wales state election",
    "auto": true
   },
   {
@@ -2875,6 +2875,21 @@
    },
    "level": "national",
    "wiki": "2027 Omani general election",
+   "auto": true
+  },
+  {
+   "k": "election",
+   "t": "Lesotho general election",
+   "w": "Lesotho",
+   "a": "2027-10-01",
+   "cc": [
+    "ls"
+   ],
+   "icon": {
+    "cc": "ls"
+   },
+   "level": "national",
+   "wiki": "Lesotho general election",
    "auto": true
   },
   {
@@ -3222,6 +3237,22 @@
   },
   {
    "k": "election",
+   "t": "Taiwanese presidential election",
+   "w": "Taiwan",
+   "a": "2028-01-01",
+   "when": "2028",
+   "cc": [
+    "tw"
+   ],
+   "icon": {
+    "cc": "tw"
+   },
+   "level": "national",
+   "wiki": "2028 Taiwanese presidential election",
+   "auto": true
+  },
+  {
+   "k": "election",
    "t": "Philippine House of Representatives elections",
    "w": "Philippines",
    "a": "2028-01-01",
@@ -3408,6 +3439,38 @@
   },
   {
    "k": "election",
+   "t": "Thuringian state election",
+   "w": "Germany",
+   "a": "2029-01-01",
+   "when": "2029",
+   "cc": [
+    "de"
+   ],
+   "icon": {
+    "cc": "de"
+   },
+   "level": "regional",
+   "wiki": "2029 Thuringian state election",
+   "auto": true
+  },
+  {
+   "k": "election",
+   "t": "Brandenburg state election",
+   "w": "Germany",
+   "a": "2029-01-01",
+   "when": "2029",
+   "cc": [
+    "de"
+   ],
+   "icon": {
+    "cc": "de"
+   },
+   "level": "regional",
+   "wiki": "2029 Brandenburg state election",
+   "auto": true
+  },
+  {
+   "k": "election",
    "t": "Austrian legislative election",
    "w": "Austria",
    "a": "2029-01-01",
@@ -3440,34 +3503,18 @@
   },
   {
    "k": "election",
-   "t": "Indian general election",
-   "w": "India",
+   "t": "46th Canadian federal election",
+   "w": "Canada",
    "a": "2029-01-01",
    "when": "2029",
    "cc": [
-    "in"
+    "ca"
    ],
    "icon": {
-    "cc": "in"
+    "cc": "ca"
    },
    "level": "national",
-   "wiki": "Indian general election",
-   "auto": true
-  },
-  {
-   "k": "election",
-   "t": "Thuringian state election",
-   "w": "Germany",
-   "a": "2029-01-01",
-   "when": "2029",
-   "cc": [
-    "de"
-   ],
-   "icon": {
-    "cc": "de"
-   },
-   "level": "regional",
-   "wiki": "2029 Thuringian state election",
+   "wiki": "46th Canadian federal election",
    "auto": true
   },
   {
@@ -3484,22 +3531,6 @@
    },
    "level": "regional",
    "wiki": "2029 Saxony state election",
-   "auto": true
-  },
-  {
-   "k": "election",
-   "t": "Brandenburg state election",
-   "w": "Germany",
-   "a": "2029-01-01",
-   "when": "2029",
-   "cc": [
-    "de"
-   ],
-   "icon": {
-    "cc": "de"
-   },
-   "level": "regional",
-   "wiki": "2029 Brandenburg state election",
    "auto": true
   },
   {
@@ -3532,6 +3563,22 @@
    },
    "level": "national",
    "wiki": "2029 Equatorial Guinean presidential election",
+   "auto": true
+  },
+  {
+   "k": "election",
+   "t": "Indian general election",
+   "w": "India",
+   "a": "2029-01-01",
+   "when": "2029",
+   "cc": [
+    "in"
+   ],
+   "icon": {
+    "cc": "in"
+   },
+   "level": "national",
+   "wiki": "Indian general election",
    "auto": true
   },
   {
