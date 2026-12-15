@@ -16,6 +16,23 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    v: '8.0.18',
+    date: '2026-12-15',
+    areas: [
+      {
+        dir: 'frogity',
+        items: [{ file: 'icon', what: 'Frogity’s icon is now the wishing kid, on the home screen, the opening screen and in notifications. A full week of reading still unlocks the frog on the gradient.' }],
+      },
+      {
+        dir: 'settings',
+        items: [
+          { file: 'report', what: 'Every AI answer, character summaries included, can be reported with a link right under it.' },
+          { file: 'privacy', what: 'Settings → About opens the updated privacy policy on the Frogity site, and Contact writes to the Frogity address.' },
+        ],
+      },
+    ],
+  },
+  {
     v: '8.0.17',
     date: '2026-12-15',
     areas: [

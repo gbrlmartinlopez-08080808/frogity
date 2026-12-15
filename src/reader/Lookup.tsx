@@ -5,6 +5,7 @@ import { define, origin, wiki, normalizeWord, sameSubject, translate, uniqueFile
 import { LANG_NAME, installPack, installedPacks, isDictLang, onDictChange, packIndex, packsForBook, userLang } from '../lib/dicts';
 import { texToHtml } from '../lib/mathtext';
 import { onBack, openExternal, tap } from '../lib/native';
+import { reportAiMail } from '../lib/ai';
 import { Icon } from '../ui/Icon';
 import type { CharInfo } from './character';
 import { PixelLoader } from '../ui/kit';
@@ -47,7 +48,12 @@ function InThisBook({ c }: { c: CharacterLookup }) {
         </p>
       )}
       {sum ? (
-        <p className="lk-book-sum">{sum}</p>
+        <>
+          <p className="lk-book-sum">{sum}</p>
+          <button className="ai-report mono" onClick={() => void openExternal(reportAiMail(`Who is ${c.info.name}?`, sum))}>
+            {tr('AI summary · report a problem')}
+          </button>
+        </>
       ) : state === 'busy' ? (
         <div style={{ padding: '6px 0 10px' }}>
           <PixelLoader size={4} label="reading the passages" />

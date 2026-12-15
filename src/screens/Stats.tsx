@@ -12,7 +12,7 @@ import { cheer, displayName } from '../lib/cheer';
 import { harvestRecent, type Harvest } from '../lib/harvest';
 import { pickQuote, quoteArt } from '../lib/quotes';
 import { onBack, tap } from '../lib/native';
-import { IconChooser, applyIcon, longestFullRun } from './WeekAward';
+import { IconChooser, applyIcon, iconInUse, longestFullRun } from './WeekAward';
 import type { AppIconId } from '../lib/types';
 import { FrogScene } from './FrogScene';
 import { Blocks } from './Games';
@@ -551,7 +551,7 @@ function IconCards({ longest: _longest }: { longest: number }) {
   const days = useStore((st) => st.days);
   const full = longestFullRun(days, settings.dailyGoal);
   const unlocked = !!settings.iconUnlocked || full >= 7;
-  const using = settings.appIcon ?? 'classic';
+  const using = iconInUse(settings.appIcon);
   const dark = settings.appTheme === 'dark' || (settings.appTheme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
   const [pick, setPick] = useState<AppIconId>(using);
   useEffect(() => setPick(using), [using]);
@@ -562,15 +562,15 @@ function IconCards({ longest: _longest }: { longest: number }) {
         pick={pick}
         dark={dark}
         onPick={(i) => {
-          if (i !== 'classic' && !unlocked) return toast(`${7 - Math.min(7, full)} ${tr(7 - full === 1 ? 'more full day in a row to unlock it' : 'more full days in a row to unlock them')}`);
+          if (i !== 'classic' && !unlocked) return toast(`${7 - Math.min(7, full)} ${tr(7 - full === 1 ? 'more full day in a row to unlock it' : 'more full days in a row to unlock it')}`);
           setPick(i);
           if (i !== using) void applyIcon(i);
         }}
       />
       <p className="muted">
         {unlocked
-          ? tr('A full week in a row made these yours: the frog or the kid with a star, on paper or on the gradient.')
-          : `${tr('Reach your goal seven days in a row — a full week — to unlock the other icons.')} ${Math.min(7, full)}/7`}
+          ? tr('A full week in a row made the frog on the gradient yours: switch between it and the wishing kid at any time.')
+          : `${tr('Reach your goal seven days in a row — a full week — to unlock the frog on the gradient.')} ${Math.min(7, full)}/7`}
       </p>
     </div>
   );

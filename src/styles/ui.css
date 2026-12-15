@@ -3877,3 +3877,6 @@
 .zim-card .zim-line { display: block; height: 9px; width: 70%; border-radius: 5px; background: color-mix(in srgb, var(--ink, #000) 7%, transparent); animation: none; }
 .zim-list.zim-cards .zim-more { grid-column: 1 / -1; }
 @keyframes zim-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* the line under an AI answer: says it is AI and lets it be reported */
+.ai-report { display: block; margin: 6px 0 2px; padding: 4px 0; background: none; border: 0; color: var(--muted, #888); font-size: 11px; letter-spacing: .02em; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); cursor: pointer; }

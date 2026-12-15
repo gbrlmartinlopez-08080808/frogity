@@ -26,9 +26,13 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npx cap sync android
-      # Optional: sign with your own upload key (add the four secrets described in PUBLISHING.md)
-      - name: Prepare signing key
+      # Google Play: with the upload key in the four ANDROID_KEYSTORE_* secrets (see PUBLISHING.md), a signed .aab is built
+      # for Play. The APK for installing by hand is always signed with the sideload key below, so it keeps installing over
+      # the previous one as an update.
+      - name: Build the Play bundle (upload key)
         if: env.KS_B64 != ''
+        env:
+          FROGITY_REQUIRE_SIGNING: 'true'
         run: |
           echo "$KS_B64" | base64 -d > android/upload.jks
           cat > android/keystore.properties <<PROPS
@@ -37,22 +41,19 @@ jobs:
           keyAlias=${{ secrets.ANDROID_KEY_ALIAS }}
           keyPassword=${{ secrets.ANDROID_KEY_PASSWORD }}
           PROPS
-      - name: Build signed release
-        if: env.KS_B64 != ''
-        env:
-          FROGITY_REQUIRE_SIGNING: 'true'
-        run: cd android && ./gradlew assembleRelease bundleRelease --no-daemon
-      # No upload key configured: sign with a sideload key that is created once and kept in the repository's private Actions cache
-      # (never committed), so every APK built here carries the SAME signature and installs over the previous one as an update.
-      # Play uploads use the ANDROID_KEYSTORE_* secrets above instead.
-      - name: Restore the sideload signing key
+          cd android && ./gradlew bundleRelease --no-daemon
+          rm -f upload.jks keystore.properties
+      # Without the upload key in GitHub: an unsigned bundle, to be signed with the upload key by hand (jarsigner) before Play.
+      - name: Build the unsigned Play bundle
         if: env.KS_B64 == ''
+        run: cd android && rm -f keystore.properties && ./gradlew bundleRelease --no-daemon
+      # The sideload key is created once and kept in the repository's private Actions cache (never committed).
+      - name: Restore the sideload signing key
         uses: actions/cache@v4
         with:
           path: android/sideload-key
           key: frogity-sideload-key-v1
       - name: Build sideload APK (stable signature)
-        if: env.KS_B64 == ''
         run: |
           mkdir -p android/sideload-key
           if [ ! -f android/sideload-key/frogity.keystore ]; then
@@ -75,9 +76,11 @@ jobs:
           keytool -printcert -jarfile "$APK" | grep -E "Owner|SHA256" || true
           git config user.name "frogity-build"
           git config user.email "build@users.noreply.github.com"
-          git rm -q --ignore-unmatch releases/*.apk
+          git rm -q --ignore-unmatch releases/*.apk releases/*.aab
           mkdir -p releases && cp "$APK" "releases/Frogity-$V.apk"
           git add -f "releases/Frogity-$V.apk"
+          AAB=android/app/build/outputs/bundle/release/app-release.aab
+          if [ -f "$AAB" ]; then N="Frogity-$V.aab"; [ -z "$KS_B64" ] && N="Frogity-$V-unsigned.aab"; cp "$AAB" "releases/$N"; git add -f "releases/$N"; fi
           git diff --cached --quiet || (git commit -m "Frogity $V APK [skip ci]" && for i in 1 2 3; do git pull -q --rebase --autostash origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && break; sleep 5; done)
       - uses: actions/upload-artifact@v4
         with:

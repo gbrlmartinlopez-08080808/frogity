@@ -2,6 +2,7 @@ import { getLang } from './i18n';
 // Froggy, the reading companion: free, no account. Only the question and a few relevant excerpts are sent
 // (never the whole file) to Pollinations' open text API, and only after the user opts in.
 import * as db from './db';
+import { SUPPORT_EMAIL } from './config';
 import { dayKey } from './store';
 
 const ENDPOINT = 'https://text.pollinations.ai/openai';
@@ -193,3 +194,7 @@ export async function ask(opts: { title: string; docId?: string; passages: strin
   }
   throw last;
 }
+
+/** An email to report an AI answer that was wrong or offensive (Google Play asks for a way to report every AI answer). */
+export const reportAiMail = (question: string, answer: string) =>
+  `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('Frogity: problem with an AI answer')}&body=${encodeURIComponent(`Question: ${question}\n\nAnswer: ${answer}\n\nWhat was wrong:\n`)}`;

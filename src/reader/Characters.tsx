@@ -2,7 +2,8 @@ import { tr } from '../lib/i18n';
 import { useEffect, useState } from 'react';
 import * as db from '../lib/db';
 import { NAME_PALETTE, colourFor, type CharEntry, type NameColours } from '../lib/characters';
-import { tap } from '../lib/native';
+import { openExternal, tap } from '../lib/native';
+import { reportAiMail } from '../lib/ai';
 import { Icon } from '../ui/Icon';
 import { PixelLoader, Toggle } from '../ui/kit';
 
@@ -125,6 +126,11 @@ export function CharacterList({
               </div>
             )}
             {sums[c.name] && <p className="char-sum">{sums[c.name]}</p>}
+            {sums[c.name] && isOpen && (
+              <button className="ai-report mono" onClick={() => void openExternal(reportAiMail(`Who is ${c.name}?`, sums[c.name]))}>
+                {tr('AI summary · report a problem')}
+              </button>
+            )}
             {isOpen && (
               <div className="char-more">
                 {!sums[c.name] && summary && (

@@ -1,5 +1,5 @@
 // A full week: seven days in a row, each one at the reading goal. The first time it happens, the next time the app is opened a
-// card says so and offers the app's other icons (the frog or the kid with a star, on paper or on the gradient). Nothing changes on
+// card says so and offers the app's other icon (the frog on the gradient, beside Frogity's own wishing kid). Nothing changes on
 // its own. The same choice stays in Stats → app icon afterwards.
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -11,12 +11,13 @@ import { toast } from '../ui/kit';
 import * as db from '../lib/db';
 
 export const ICONS: { id: AppIconId; name: string; light: string; dark: string }[] = [
-  // named for what they show, not what they are made of
-  { id: 'classic', name: 'Inkwell', light: './icon-classic-512.png', dark: './icon-classic-dark-512.png' },
+  // named for what they show, not what they are made of. Frogity's own icon is the wishing kid; a full week of reading
+  // unlocks the frog on the gradient.
+  { id: 'classic', name: 'Wishing star', light: './icon-kid-512.png', dark: './icon-kid-dark-512.png' },
   { id: 'gradient', name: 'Daybreak', light: './icon-squircle-512.png', dark: './icon-squircle-512.png' },
-  { id: 'kid', name: 'Wishing star', light: './icon-kid-512.png', dark: './icon-kid-dark-512.png' },
-  { id: 'gradient-kid', name: 'Afterglow', light: './icon-kid-gradient-512.png', dark: './icon-kid-gradient-512.png' },
 ];
+/** The icon in use, as the chooser shows it (the kid icon of earlier versions is now the app's own icon). */
+export const iconInUse = (i: AppIconId | undefined): AppIconId => (!i || i === 'kid' ? 'classic' : i === 'gradient-kid' ? 'gradient' : i);
 
 /** A day that counts towards a full week: the day's goal was reached (and at least three minutes were read). */
 export const fullDay = (ms: number, goalMin: number) => ms >= Math.max(3, goalMin) * 60_000;
@@ -47,9 +48,9 @@ export async function weekAwardDue(): Promise<boolean> {
 }
 const markShown = () => db.put('kv', 'award:week', dayKey()).catch(() => {});
 
-/** The four icons side by side; the one in use is marked. `pick` is the one chosen on this screen (before it is applied). */
+/** The icons side by side; the one in use is marked. `pick` is the one chosen on this screen (before it is applied). */
 export function IconChooser({ pick, onPick, dark }: { pick: AppIconId; onPick: (i: AppIconId) => void; dark: boolean }) {
-  const using = useStore((s) => s.settings.appIcon ?? 'classic');
+  const using = useStore((s) => iconInUse(s.settings.appIcon));
   return (
     <div className="ichoose" role="radiogroup" aria-label={tr('App icon')}>
       {ICONS.map((i) => (
@@ -70,7 +71,7 @@ export async function applyIcon(icon: AppIconId) {
 }
 
 export function WeekAward({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const using = useStore((s) => s.settings.appIcon ?? 'classic');
+  const using = useStore((s) => iconInUse(s.settings.appIcon));
   const theme = useStore((s) => s.settings.appTheme);
   const dark = theme === 'dark' || (theme === 'system' && typeof matchMedia !== 'undefined' && matchMedia('(prefers-color-scheme: dark)').matches);
   const [pick, setPick] = useState<AppIconId>(using === 'classic' ? 'gradient' : using);
@@ -107,7 +108,7 @@ export function WeekAward({ open, onClose }: { open: boolean; onClose: () => voi
         <div className="wn-body">
           <div className="wn-kicker mono">{tr('a full week')}</div>
           <h2>{tr('Seven full days in a row.')}</h2>
-          <p className="wk-p">{tr('You reached your goal every day for a week. Frogity has new icons for your home screen — choose the one you like, or keep yours.')}</p>
+          <p className="wk-p">{tr('You reached your goal every day for a week. Frogity has a new icon for your home screen — choose it, or keep the wishing kid.')}</p>
           <IconChooser pick={pick} onPick={setPick} dark={dark} />
         </div>
         <div className="wn-foot">
