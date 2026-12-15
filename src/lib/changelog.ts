@@ -16,6 +16,18 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    v: '8.0.16',
+    date: '2026-12-15',
+    areas: [
+      {
+        dir: 'offline libraries',
+        items: [
+          { file: 'surprise', what: '“Surprise me” opens a real article to read, not a category page, a list or a stub of a few lines, and not one you already have.' },
+        ],
+      },
+    ],
+  },
+  {
     v: '8.0.15',
     date: '2026-12-15',
     areas: [

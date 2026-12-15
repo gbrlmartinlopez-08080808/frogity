@@ -659,4 +659,5 @@ export const NEW: [string, string, string][] = [
   ["“Surprise me” opens an article at random.", "«Sorpréndeme» abre un artículo al azar.", "« Surprends-moi » ouvre un article au hasard."],
   ["faster", "más rápido", "plus rapide"],
   ["Articles with many pictures open faster, and an archive opened before shows its front page at once.", "Los artículos con muchas imágenes se abren más rápido, y un archivo ya abierto muestra su portada al instante.", "Les articles avec beaucoup d’images s’ouvrent plus vite, et une archive déjà ouverte affiche son accueil tout de suite."],
+  ["“Surprise me” opens a real article to read, not a category page, a list or a stub of a few lines, and not one you already have.", "«Sorpréndeme» abre un artículo de verdad para leer, no una página de categoría, una lista ni un esbozo de pocas líneas, y no uno que ya tengas.", "« Surprends-moi » ouvre un vrai article à lire, pas une page de catégorie, une liste ou une ébauche de quelques lignes, ni un article que tu as déjà."],
 ];

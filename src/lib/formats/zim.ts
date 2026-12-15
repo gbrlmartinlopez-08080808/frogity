@@ -358,6 +358,23 @@ export class Zim {
     return out;
   }
 
+  /** A few pages picked at random among the archive's articles (redirects, pictures and other files left out). */
+  async randomPages(n = 10): Promise<ZimEntry[]> {
+    const count = (await this.titleIndex()).count;
+    const ns = this.articleNs;
+    const out: ZimEntry[] = [];
+    const tried = new Set<number>();
+    for (let k = 0; k < n * 6 && out.length < n && tried.size < count; k++) {
+      const r = Math.floor(Math.random() * count);
+      if (tried.has(r)) continue;
+      tried.add(r);
+      const e = await this.entryByTitleRank(r);
+      if (e.ns !== ns || e.redirect !== undefined || !isHtml(e.mime)) continue;
+      out.push(e);
+    }
+    return out;
+  }
+
   /** Readable entries in title order from a rank, for browsing an archive without a useful main page. */
   async browse(from = 0, limit = 40): Promise<{ items: ZimEntry[]; next: number | null }> {
     const ns = this.articleNs;

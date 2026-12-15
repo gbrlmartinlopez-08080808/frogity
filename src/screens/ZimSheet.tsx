@@ -67,6 +67,7 @@ function ZimCard({ z, k, row, entry, busy, disabled, onPick }: { z: Zim; k: stri
   );
 }
 
+const SURPRISE = '\u0000surprise';
 const kindOf = (mime?: string) => (mime === 'application/epub+zip' ? 'epub' : mime === 'application/pdf' ? 'pdf' : '');
 
 /**
@@ -213,23 +214,6 @@ export function ZimSheet({ file, archive, onClose, onAdded }: { file?: ZimFile |
     }
   };
 
-  /** an article picked at random among the readable ones (a few tries: the archive also holds pictures and redirects) */
-  const surprise = async () => {
-    const z = zim.current;
-    if (!z || !info || busy) return;
-    tap('select');
-    for (let i = 0; i < 6; i++) {
-      const at = Math.floor(Math.random() * Math.max(1, info.count));
-      const b = await z.browse(at, 1).catch(() => ({ items: [] as ZimEntry[], next: null }));
-      const e = b.items[0];
-      if (e && !/^(main|index)/i.test(e.title)) return void add({ title: e.title, entry: e });
-    }
-    toast(tr('Couldn’t add that page.'));
-  };
-
-  if (!file && !archive) return null;
-  const rows = hits ?? home;
-  const keyOf = (r: Row) => `${archive?.id ?? file?.name}:${r.entry?.index ?? r.href}`;
   const entryOf = (r: Row) => async () => {
     const z = zim.current;
     if (r.entry) return r.entry;
@@ -237,6 +221,53 @@ export function ZimSheet({ file, archive, onClose, onAdded }: { file?: ZimFile |
     const { entryForLink } = await import('../lib/formats/zim');
     return entryForLink(z, main.current, r.href);
   };
+
+  /**
+   * An article picked at random, and one worth reading: an archive also holds category pages, lists, disambiguations and stubs of
+   * a few lines, so several are drawn and the first with real substance is opened (else the longest of them).
+   */
+  const surprise = async () => {
+    const z = zim.current;
+    if (!z || !info || busy) return;
+    tap('select');
+    setBusy(SURPRISE);
+    try {
+      const seen: { e: ZimEntry; n: number }[] = [];
+      const tried = new Set<number>();
+      // pages already on the shelf from this archive are not a surprise
+      const onShelf = new Set(docs.filter((d) => d.zim?.archive && d.zim.archive === archive?.id).map((d) => d.name));
+      /** how much there is to read in a page: the words of its paragraphs (menus, tables and references do not count) */
+      const weigh = async (e: ZimEntry | null) => {
+        if (!e || tried.has(e.index) || !/html/.test(e.mime) || onShelf.has(e.title)) return;
+        tried.add(e.index);
+        const t = e.title.trim();
+        // "Category:…", "Template:…", "Portal:…", lists, disambiguations and front pages are not articles
+        if (/^[^\s:]{2,24}:\S/.test(t) || /^(list of|lista de|liste d|index of|main page|portada|accueil)\b/i.test(t) || /\((disambiguation|desambiguación|homonymie)\)$/i.test(t)) return;
+        const { bytes } = await z.content(e).catch(() => ({ bytes: new Uint8Array() }));
+        const html = new TextDecoder().decode(bytes);
+        const n = (html.match(/<p[\s>][\s\S]*?<\/p>/gi) ?? []).reduce((m, p) => m + p.replace(/<[^>]+>/g, '').trim().length, 0);
+        if (n > 0) seen.push({ e, n });
+      };
+      const good = (min: number) => seen.filter((x) => x.n >= min);
+      // up to three draws of ten: an archive can hold far more small pages (glossaries, categories) than articles
+      for (let round = 0; round < 3 && good(5000).length < 2; round++) for (const e of await z.randomPages(10)) if ((await weigh(e), good(5000).length >= 2)) break;
+      // little of substance drawn: the articles the archive's own front page offers, in a random order
+      if (!good(1500).length) for (const r of [...home].sort(() => Math.random() - 0.5).slice(0, 12)) if ((await weigh(await entryOf(r)().catch(() => null)), good(1500).length >= 3)) break;
+      // one of the real articles found, at random (or else the fullest page there was)
+      const pool = good(5000).length ? good(5000) : good(1500).length ? good(1500) : [...seen].sort((x, y) => y.n - x.n).slice(0, 1);
+      const best = pool[Math.floor(Math.random() * pool.length)] ?? null;
+      setBusy(null);
+      if (best && best.n > 0) return void add({ title: best.e.title, entry: best.e });
+      toast(tr('Couldn’t add that page.'));
+    } catch {
+      setBusy(null);
+      toast(tr('Couldn’t add that page.'));
+    }
+  };
+
+  if (!file && !archive) return null;
+  const rows = hits ?? home;
+  const keyOf = (r: Row) => `${archive?.id ?? file?.name}:${r.entry?.index ?? r.href}`;
   return (
     <Sheet open onClose={onClose} title={archive ? archive.name : tr('Offline library')} className="zim-sheet">
       <div className="sheet-body zim">
@@ -285,7 +316,7 @@ export function ZimSheet({ file, archive, onClose, onAdded }: { file?: ZimFile |
               </p>
               {!q && (
                 <button className="zim-dice" onClick={() => void surprise()} disabled={!!busy} aria-label={tr('Surprise me')}>
-                  {tr('Surprise me')}
+                  {busy === SURPRISE ? <PixelLoader size={2} gap={1} /> : tr('Surprise me')}
                 </button>
               )}
               <span className="zim-views" role="group" aria-label={tr('View')}>
