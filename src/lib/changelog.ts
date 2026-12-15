@@ -16,6 +16,20 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    v: '8.0.19',
+    date: '2026-12-15',
+    areas: [
+      {
+        dir: 'reader',
+        items: [
+          { file: 'progress', what: 'The progress line under a book shows its chapters as a few calm marks, not a row of dashes.' },
+          { file: 'articles', what: 'Articles start right under the top bar, with no empty gap above their title.' },
+          { file: 'characters', what: 'Quotes on character cards no longer show doubled quotation marks.' },
+        ],
+      },
+    ],
+  },
+  {
     v: '8.0.18',
     date: '2026-12-15',
     areas: [

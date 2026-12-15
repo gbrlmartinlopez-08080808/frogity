@@ -6,6 +6,13 @@ import { tr } from '../lib/i18n';
  * A bar to move through the whole book (or track) with a finger, like a music player's. While it is held, a label
  * above the thumb says where it would land; `onChange` is called as it moves (`final` when the finger lifts).
  */
+/** chapter ticks, never closer than a twelfth of the bar: a book with many short chapters reads as a calm line, not a row of dashes */
+function thin(ticks?: number[]) {
+  const out: number[] = [];
+  for (const t of ticks ?? []) if (t > 0.04 && t < 0.96 && (!out.length || t - out[out.length - 1] >= 0.085)) out.push(t);
+  return out;
+}
+
 export interface ScrubSection {
   title: string;
   at: number; // 0…1 along the bar
@@ -207,7 +214,7 @@ export function Scrub({
     >
       <div className="scrub-track" ref={track}>
         <i className="scrub-fill" style={{ width: `${v * 100}%` }} />
-        {held === null && !list && ticks?.map((t, i) => (t > 0.004 && t < 0.996 ? <i key={`t${i}`} className="scrub-tick" style={{ left: `${t * 100}%` }} /> : null))}
+        {held === null && !list && thin(ticks).map((t, i) => <i key={`t${i}`} className="scrub-tick" style={{ left: `${t * 100}%` }} />)}
         {marks?.map((m, i) => <i key={`m${i}`} className={`scrub-mark${m.last ? ' last' : ''}`} style={{ left: `${m.at * 100}%` }} />)}
         <i className="scrub-thumb" style={{ left: `${v * 100}%` }} />
         {(held !== null || list) &&

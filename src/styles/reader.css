@@ -480,7 +480,9 @@
   font-size: 0.95em;
 }
 .flow > :first-child,
-.flow > .pg:first-child + * {
+.flow > .pg:first-child + *,
+.flow > :is(div, section, article, header):first-child > :first-child,
+.flow > :is(div, section, article, header):first-child > :first-child > :is(h1, h2, h3):first-child {
   margin-top: 0;
 }
 .flow a {

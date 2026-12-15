@@ -1,3 +1,4 @@
+import { bareQuote } from './character';
 import { tr } from '../lib/i18n';
 import { useEffect, useState } from 'react';
 import * as db from '../lib/db';
@@ -148,13 +149,13 @@ export function CharacterList({
                 {c.first && (
                   <div className="lk-book-q">
                     <small className="mono">{tr('first appears')}</small>
-                    <q>{c.first}</q>
+                    <q>{bareQuote(c.first)}</q>
                   </div>
                 )}
                 {c.recent && c.recent !== c.first && (
                   <div className="lk-book-q">
                     <small className="mono">{tr('most recently')}</small>
-                    <q>{c.recent}</q>
+                    <q>{bareQuote(c.recent)}</q>
                   </div>
                 )}
               </div>

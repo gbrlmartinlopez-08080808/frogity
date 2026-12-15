@@ -393,8 +393,10 @@ test('a bookmark shows on the bar, and closing with Back and reopening comes bac
   await page.waitForTimeout(500);
   expect(Math.abs((await bar(page)) - 40)).toBeLessThanOrEqual(2);
   await expect(page.locator('.scrub-mark')).toHaveCount(1);
-  // the chapters are marked along the bar too
-  expect(await page.locator('.scrub-tick').count()).toBeGreaterThan(10);
+  // the chapters are marked along the bar too, as a few calm marks (never closer than about a twelfth of the bar)
+  const ticks = await page.locator('.scrub-tick').count();
+  expect(ticks).toBeGreaterThan(4);
+  expect(ticks).toBeLessThanOrEqual(12);
 });
 
 test('reaching the end finishes nothing; only a pull past it, held, finishes the book', async ({ page }) => {

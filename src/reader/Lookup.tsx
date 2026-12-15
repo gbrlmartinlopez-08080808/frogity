@@ -1,3 +1,4 @@
+import { bareQuote } from './character';
 import { tr } from '../lib/i18n';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -72,13 +73,13 @@ function InThisBook({ c }: { c: CharacterLookup }) {
       {c.info.first && (
         <div className="lk-book-q">
           <small className="mono">{tr('first appears')}</small>
-          <q>{c.info.first}</q>
+          <q>{bareQuote(c.info.first)}</q>
         </div>
       )}
       {c.info.recent.map((r, i) => (
         <div key={i} className="lk-book-q">
           {i === 0 && <small className="mono">{tr('most recently')}</small>}
-          <q>{r}</q>
+          <q>{bareQuote(r)}</q>
         </div>
       ))}
     </div>

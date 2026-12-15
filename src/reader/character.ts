@@ -422,3 +422,6 @@ export function listCharacters(text: string, upTo: number, max = 40): CharEntry[
   }
   return out.sort((a, b) => b.count - a.count).slice(0, max);
 }
+
+/** a quote without the quotation marks around it (the page puts its own: no “"doubled" marks) */
+export const bareQuote = (t: string) => t.replace(/^\s*["“”«»„]\s*/, '').replace(/\s*["“”«»]\s*$/, '');
