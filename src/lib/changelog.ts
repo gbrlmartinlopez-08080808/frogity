@@ -16,6 +16,28 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    v: '8.0.15',
+    date: '2026-12-15',
+    areas: [
+      {
+        dir: 'reading',
+        items: [
+          { file: 'steady', what: 'Long pages no longer jump while you scroll: pictures that arrive late and parts drawn as you go keep the text where it is.' },
+          { file: 'tables', what: 'Tables stay tables. On a phone the column naming each row stays in view as you slide across, and long cells get room so rows are not screens tall.' },
+        ],
+      },
+      {
+        dir: 'offline libraries',
+        items: [
+          { file: 'cards', what: 'An archive’s articles show as small cards with their picture and first lines, or as a list. Your choice is remembered.' },
+          { file: 'search', what: 'Search says how many it found and has a button to clear it.' },
+          { file: 'surprise', what: '“Surprise me” opens an article at random.' },
+          { file: 'faster', what: 'Articles with many pictures open faster, and an archive opened before shows its front page at once.' },
+        ],
+      },
+    ],
+  },
+  {
     v: '8.0.14',
     date: '2026-12-15',
     areas: [

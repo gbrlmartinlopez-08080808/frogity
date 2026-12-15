@@ -16,6 +16,57 @@ interface Row {
   entry?: ZimEntry;
 }
 
+/** what was found on an archive's front page, kept for this visit: opening it again is instant */
+const homes = new Map<string, { info: ZimInfo; icon: Blob | null; rows: Row[]; next: number | null }>();
+type View = 'cards' | 'list';
+const savedView = (): View => {
+  try {
+    return localStorage.getItem('zim-view') === 'list' ? 'list' : 'cards';
+  } catch {
+    return 'cards';
+  }
+};
+
+/** One article as a small card: its picture and opening words, read from the article once it comes into view. */
+function ZimCard({ z, k, row, entry, busy, disabled, onPick }: { z: Zim; k: string; row: Row; entry: () => Promise<ZimEntry | null>; busy: boolean; disabled: boolean; onPick: () => void }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const [pv, setPv] = useState<{ img?: string; text?: string } | null>(null);
+  const kind = kindOf(row.entry?.mime);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || kind) return;
+    let live = true;
+    const io = new IntersectionObserver(
+      (es) => {
+        if (!es.some((x) => x.isIntersecting)) return;
+        io.disconnect();
+        import('../lib/zimImport').then(({ zimPreview }) => zimPreview(z, k, entry)).then((p) => live && setPv(p));
+      },
+      { rootMargin: '200px 0px' },
+    );
+    io.observe(el);
+    return () => {
+      live = false;
+      io.disconnect();
+    };
+  }, [k]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <button ref={ref} className={`zim-card${pv ? ' ready' : ''}`} disabled={disabled} onClick={onPick}>
+      <span className="zim-pic" data-l={row.title.replace(/^[^\p{L}\p{N}]+/u, '').slice(0, 1).toUpperCase()}>
+        {pv?.img && <img src={pv.img} alt="" decoding="async" />}
+        {kind && <span className="zim-kind mono">{kind}</span>}
+        {busy && (
+          <span className="zim-busy">
+            <PixelLoader size={3} gap={1} />
+          </span>
+        )}
+      </span>
+      <b>{row.title}</b>
+      {pv?.text ? <small>{pv.text}</small> : !kind && !pv ? <small className="zim-line" aria-hidden /> : null}
+    </button>
+  );
+}
+
 const kindOf = (mime?: string) => (mime === 'application/epub+zip' ? 'epub' : mime === 'application/pdf' ? 'pdf' : '');
 
 /**
@@ -37,6 +88,16 @@ export function ZimSheet({ file, archive, onClose, onAdded }: { file?: ZimFile |
   const [hits, setHits] = useState<Row[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [more, setMore] = useState(false);
+  const [view, setView] = useState<View>(savedView);
+  const pickView = (v: View) => {
+    tap('select');
+    setView(v);
+    try {
+      localStorage.setItem('zim-view', v);
+    } catch {
+      /* remembered for this visit only */
+    }
+  };
 
   const key = archive?.id ?? file;
   useEffect(() => {
@@ -47,6 +108,18 @@ export function ZimSheet({ file, archive, onClose, onAdded }: { file?: ZimFile |
     (async () => {
       const { Zim } = await import('../lib/formats/zim');
       const z = archive ? await (await import('../lib/zimImport')).openArchive(archive) : await Zim.open(file!.blob ?? file!.source!);
+      const kept = archive ? homes.get(archive.id) : undefined;
+      if (kept) {
+        // seen before during this visit: show it at once (the front page is looked up again only for its links' targets)
+        if (!live) return;
+        zim.current = z;
+        if (kept.icon) setIcon((url = URL.createObjectURL(kept.icon)));
+        setInfo(kept.info);
+        setHome(kept.rows);
+        setNext(kept.next);
+        main.current = await z.mainPage().catch(() => null);
+        return;
+      }
       const i = await z.info();
       if (!live) return;
       zim.current = z;
@@ -73,11 +146,14 @@ export function ZimSheet({ file, archive, onClose, onAdded }: { file?: ZimFile |
           if (rows.length >= 120) break;
         }
       }
+      let nx: number | null = null;
       if (rows.length < 4) {
         const b = await z.browse(0, 40);
         rows = b.items.map((e) => ({ title: e.title, entry: e }));
+        nx = b.next;
         if (live) setNext(b.next);
       }
+      if (archive) homes.set(archive.id, { info: { ...i, title: i.title || archive.name }, icon: i.icon ?? null, rows, next: nx });
       if (live) setHome(rows);
     })().catch((e) => live && setErr(tr((e as Error).message || 'This file could not be opened.')));
     return () => {
@@ -107,7 +183,12 @@ export function ZimSheet({ file, archive, onClose, onAdded }: { file?: ZimFile |
     if (!z || next === null) return;
     setMore(true);
     const b = await z.browse(next, 40).catch(() => ({ items: [], next: null }));
-    setHome((h) => [...h, ...b.items.map((e) => ({ title: e.title, entry: e }))]);
+    setHome((h) => {
+      const all = [...h, ...b.items.map((e) => ({ title: e.title, entry: e }))];
+      const kept = archive ? homes.get(archive.id) : undefined;
+      if (kept) homes.set(archive!.id, { ...kept, rows: all, next: b.next });
+      return all;
+    });
     setNext(b.next);
     setMore(false);
   };
@@ -132,8 +213,30 @@ export function ZimSheet({ file, archive, onClose, onAdded }: { file?: ZimFile |
     }
   };
 
+  /** an article picked at random among the readable ones (a few tries: the archive also holds pictures and redirects) */
+  const surprise = async () => {
+    const z = zim.current;
+    if (!z || !info || busy) return;
+    tap('select');
+    for (let i = 0; i < 6; i++) {
+      const at = Math.floor(Math.random() * Math.max(1, info.count));
+      const b = await z.browse(at, 1).catch(() => ({ items: [] as ZimEntry[], next: null }));
+      const e = b.items[0];
+      if (e && !/^(main|index)/i.test(e.title)) return void add({ title: e.title, entry: e });
+    }
+    toast(tr('Couldn’t add that page.'));
+  };
+
   if (!file && !archive) return null;
   const rows = hits ?? home;
+  const keyOf = (r: Row) => `${archive?.id ?? file?.name}:${r.entry?.index ?? r.href}`;
+  const entryOf = (r: Row) => async () => {
+    const z = zim.current;
+    if (r.entry) return r.entry;
+    if (!z || !r.href || !main.current) return null;
+    const { entryForLink } = await import('../lib/formats/zim');
+    return entryForLink(z, main.current, r.href);
+  };
   return (
     <Sheet open onClose={onClose} title={archive ? archive.name : tr('Offline library')} className="zim-sheet">
       <div className="sheet-body zim">
@@ -167,15 +270,42 @@ export function ZimSheet({ file, archive, onClose, onAdded }: { file?: ZimFile |
                 </div>
               </>
             )}
-            <input className="field" placeholder={tr('Search this archive')} value={q} onChange={(e) => setQ(e.target.value)} autoCapitalize="none" autoCorrect="off" enterKeyHint="search" />
-            <p className="zim-note mono">{hits ? (hits.length ? (archive ? tr('Tap one to read it') : tr('Tap one to add it to your shelf')) : tr('Nothing starts with that')) : archive ? tr('From the archive’s front page') : tr('From the archive’s front page · tap to add to your shelf')}</p>
-            <div className="zim-list">
-              {rows.map((r, i) => (
-                <button key={(r.entry?.index ?? r.href) + ':' + i} className="zim-row" disabled={!!busy} onClick={() => void add(r)}>
-                  <span className="grow">{r.title}</span>
-                  {busy === r.title ? <PixelLoader size={3} gap={1} /> : kindOf(r.entry?.mime) ? <span className="zim-kind mono">{kindOf(r.entry?.mime)}</span> : <Icon name="plus" size={16} />}
+            <div className="zim-search">
+              <Icon name="search" size={16} />
+              <input className="field" placeholder={tr('Search this archive')} value={q} onChange={(e) => setQ(e.target.value)} autoCapitalize="none" autoCorrect="off" enterKeyHint="search" />
+              {q && (
+                <button className="zim-clear" aria-label={tr('Clear')} onClick={() => setQ('')}>
+                  <Icon name="close" size={15} />
                 </button>
-              ))}
+              )}
+            </div>
+            <div className="zim-bar">
+              <p className="zim-note mono" title={archive ? tr('Tap one to read it') : tr('Tap one to add it to your shelf')}>
+                {hits ? (hits.length ? `${hits.length}${hits.length >= 40 ? '+' : ''} ${tr('found')}` : tr('Nothing starts with that')) : tr('Front page')}
+              </p>
+              {!q && (
+                <button className="zim-dice" onClick={() => void surprise()} disabled={!!busy} aria-label={tr('Surprise me')}>
+                  {tr('Surprise me')}
+                </button>
+              )}
+              <span className="zim-views" role="group" aria-label={tr('View')}>
+                <button className={view === 'cards' ? 'on' : ''} aria-label={tr('Cards')} aria-pressed={view === 'cards'} onClick={() => pickView('cards')}>
+                  <Icon name="grid" size={15} />
+                </button>
+                <button className={view === 'list' ? 'on' : ''} aria-label={tr('List')} aria-pressed={view === 'list'} onClick={() => pickView('list')}>
+                  <Icon name="list" size={15} />
+                </button>
+              </span>
+            </div>
+            <div className={`zim-list${view === 'cards' ? ' zim-cards' : ''}`}>
+              {view === 'cards' && zim.current
+                ? rows.map((r, i) => <ZimCard key={keyOf(r) + ':' + i} z={zim.current!} k={keyOf(r)} row={r} entry={entryOf(r)} busy={busy === r.title} disabled={!!busy} onPick={() => void add(r)} />)
+                : rows.map((r, i) => (
+                    <button key={(r.entry?.index ?? r.href) + ':' + i} className="zim-row" disabled={!!busy} onClick={() => void add(r)}>
+                      <span className="grow">{r.title}</span>
+                      {busy === r.title ? <PixelLoader size={3} gap={1} /> : kindOf(r.entry?.mime) ? <span className="zim-kind mono">{kindOf(r.entry?.mime)}</span> : <Icon name="plus" size={16} />}
+                    </button>
+                  ))}
               {!hits && next !== null && (
                 <button className="pill ghost zim-more" disabled={more} onClick={() => void loadMore()}>
                   {more ? '…' : tr('Show more')}

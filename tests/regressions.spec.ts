@@ -518,36 +518,93 @@ test('the welcome asks for a reading voice for each language (woman, man or the 
   expect(errors).toEqual([]);
 });
 
-test('a wide table becomes cards on a phone, with its pictures, and switches back to the grid', async ({ page }) => {
+test('a wide table stays a table on a phone, its name column in view; references show their numbers', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openLibrary(page);
   const path = await import('node:path');
   await page.locator('input[type=file][multiple]:not([capture])').setInputFiles([path.join(process.cwd(), 'tests/fixtures/parks.html')]);
   await expect(page.locator('.reader')).toBeVisible({ timeout: 20000 });
-  const table = page.locator('.flow table.tc');
-  await expect(table).toHaveCount(1, { timeout: 15000 });
-  const card = await page.evaluate(() => {
-    const t = document.querySelector('.flow table.tc')!;
-    const row = t.querySelectorAll('tr')[1] as HTMLElement;
-    return {
-      display: getComputedStyle(row).display,
-      title: row.querySelector('.tc-title')?.textContent,
-      picture: !!row.querySelector('.tc-pic img'),
-      labels: [...row.querySelectorAll<HTMLElement>('[data-label]')].map((c) => c.dataset.label),
-      // nothing sticks out sideways: no table to scroll, no page to scroll
-      sideways: t.scrollWidth - t.clientWidth + document.documentElement.scrollWidth - innerWidth,
-    };
+  await expect(page.locator('.flow table.tw')).toHaveCount(1, { timeout: 15000 });
+  const t = await page.evaluate(() => {
+    const row = document.querySelectorAll('.flow table.tw tr')[1] as HTMLElement;
+    const name = row.querySelector('.tw-name') as HTMLElement;
+    return { display: getComputedStyle(row).display, name: name?.textContent, sticky: getComputedStyle(name).position, long: !!row.querySelector('.tw-long'), sideways: document.documentElement.scrollWidth - innerWidth };
   });
-  expect(card).toEqual({ display: 'flex', title: 'Acadia', picture: true, labels: ['Location', 'Date established as park', 'Area (2023)', 'Recreation visitors (2022)', 'Description'], sideways: 0 });
-  // the numbers of the references are inside the page, the titles upright
+  expect(t).toEqual({ display: 'table-row', name: 'Acadia', sticky: 'sticky', long: true, sideways: 0 });
   const refs = await page.evaluate(() => {
     const ol = [...document.querySelectorAll('.flow ol')].pop()!;
     const li = ol.querySelector('li')!;
     return { visible: getComputedStyle(li).contentVisibility !== 'auto', italic: getComputedStyle(li.querySelector('cite')!).fontStyle, left: getComputedStyle(li).textAlign };
   });
   expect(refs).toEqual({ visible: true, italic: 'normal', left: 'left' });
-  await table.locator('.tc-switch').click();
-  await expect(table).toHaveClass(/tc-grid/);
-  await expect(page.locator('.reader')).toBeVisible();
-  expect(await page.evaluate(() => getComputedStyle(document.querySelectorAll('.flow table.tc tr')[1]).display)).toBe('table-row');
 });
+
+/** a long article with pictures (some without a size), lists and tables: big enough to be cut into pieces when `big` */
+const longArticle = (big: boolean) => {
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  const words = 'the park protects a wide range of habitats from coastal forests to alpine meadows and is home to many birds'.split(' ');
+  let seed = 7;
+  const rnd = (n: number) => ((seed = (seed * 9301 + 49297) % 233280), Math.floor((seed / 233280) * n));
+  const para = (n: number) => Array.from({ length: n }, () => words[rnd(words.length)]).join(' ') + '.';
+  let h = '<h1>Long article</h1>';
+  for (let s = 0; s < 14; s++) {
+    h += `<h2>Section ${s + 1}</h2>`;
+    for (let k = 0; k < 10; k++) {
+      h += `<p>${para(40 + rnd(80))}</p>`;
+      if (k % 4 === 1) h += `<figure><img src="data:image/png;base64,${png}" alt=""${k % 8 === 1 ? '' : ` width="320" height="${120 + rnd(140)}"`} style="width:320px"><figcaption>${para(8)}</figcaption></figure>`;
+    }
+    h += '<ul>' + Array.from({ length: 6 }, () => `<li>${para(12)}</li>`).join('') + '</ul>';
+  }
+  h += '<ol>' + Array.from({ length: big ? 480 : 80 }, () => `<li><cite>${para(15)}</cite></li>`).join('') + '</ol>';
+  return Buffer.from(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Long article</title></head><body>${h}</body></html>`);
+};
+for (const big of [false, true]) {
+  test(`scrolling a long article ${big ? 'cut into pieces ' : ''}never moves the text under the reader`, async ({ page }) => {
+    test.setTimeout(120000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openLibrary(page);
+    await page.locator('input[type=file][multiple]:not([capture])').setInputFiles([{ name: `long${big ? '-big' : ''}.html`, mimeType: 'text/html', buffer: longArticle(big) }]);
+    await expect(page.locator('.reader')).toBeVisible({ timeout: 20000 });
+    await page.waitForTimeout(2000);
+    expect(await page.evaluate(() => document.querySelector('.flow')!.classList.contains('win'))).toBe(big);
+    // every frame: the text in the middle of the screen must have moved exactly as far as the page was scrolled
+    await page.evaluate(() => {
+      const sc = document.querySelector('.reader-scroll')!;
+      (window as any).__shifts = [];
+      let last = sc.scrollTop;
+      let el: Element | null = null;
+      let elTop = 0;
+      const tick = () => {
+        const t = sc.scrollTop;
+        if (el?.isConnected) {
+          const off = el.getBoundingClientRect().top - (elTop - (t - last));
+          if (Math.abs(off) > 2) (window as any).__shifts.push(Math.round(off));
+        }
+        last = t;
+        const r = sc.getBoundingClientRect();
+        el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        if (!el?.closest('.flow')) el = null;
+        elTop = el ? el.getBoundingClientRect().top : 0;
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    await page.mouse.move(195, 420);
+    for (let i = 0; i < 160; i++) {
+      await page.mouse.wheel(0, 140);
+      await page.waitForTimeout(30);
+    }
+    // and back up from the very end (the place where text never drawn before comes into view from above)
+    await page.evaluate(() => {
+      const sc = document.querySelector('.reader-scroll')!;
+      sc.scrollTop = sc.scrollHeight;
+    });
+    await page.waitForTimeout(400);
+    await page.evaluate(() => ((window as any).__shifts = []));
+    for (let i = 0; i < 160; i++) {
+      await page.mouse.wheel(0, -160);
+      await page.waitForTimeout(30);
+    }
+    expect(await page.evaluate(() => (window as any).__shifts)).toEqual([]);
+  });
+}

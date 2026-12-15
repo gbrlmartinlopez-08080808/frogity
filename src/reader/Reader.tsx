@@ -45,7 +45,7 @@ import { LQ_VERSION, focusDoc, liquidPageStore, pageStore, prepareNow, queueScan
 import { KIND_LABEL } from '../lib/formats/detect';
 import { fontById } from '../lib/fonts';
 import { guessLang } from '../lib/tts';
-import { cardTables } from './tables';
+import { tidyTables } from './tables';
 
 
 /** The first piece of text on screen (what the eye is on), in either way of reading. */
@@ -284,7 +284,7 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
     if (!root || !content || !liquid) return;
     if (content.type === 'flow') {
       root.innerHTML = content.liquid.html;
-      cardTables(root);
+      tidyTables(root);
       delete root.dataset.wrapped;
       bookLang(root);
       setFlowReady((n) => n + 1);

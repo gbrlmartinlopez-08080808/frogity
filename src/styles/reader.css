@@ -259,6 +259,17 @@
      a line, Garamond's long tails, accents over capitals) would be shaved. They may paint a little outside. */
   overflow-clip-margin: 0.6em;
 }
+.flow.whole p,
+.flow.whole ul,
+.flow.whole ol,
+.flow.whole h1,
+.flow.whole h2,
+.flow.whole h3,
+.flow.whole h4,
+.flow.whole blockquote,
+.flow.whole pre,
+.flow.whole table,
+.flow.whole figure,
 .flow.win p,
 .flow.win ul,
 .flow.win ol,
@@ -275,13 +286,15 @@
 /* the book cut into pieces (see windowing.ts): the pieces far from the screen keep their place by an estimated height and are never laid out or painted */
 .flow.win .chunk {
   display: flow-root;
+  /* a piece remembers its real height while it is drawn (pictures that arrive late included): switched off, it keeps exactly that
+     height, so nothing above the reader ever changes size and the page never jumps */
+  contain-intrinsic-block-size: auto var(--h, calc(var(--n, 3000) * var(--ppc, 0.62px)));
 }
 .flow.win .chunk > :first-child {
   margin-top: 0;
 }
 .flow.win .chunk[data-off] {
   content-visibility: hidden;
-  contain-intrinsic-block-size: auto var(--h, calc(var(--n, 3000) * var(--ppc, 0.62px)));
 }
 .flow.win .chunk[data-off]:has(.s.say) {
   content-visibility: visible;
@@ -2383,135 +2396,30 @@
 .ob-vcount { color: var(--muted); font-size: 11px; margin-left: 4px; }
 .ob-cta:disabled { opacity: 0.4; }
 
-/* ------------------------------------------------------------------ wide tables as cards */
-/* A table with many columns becomes one card per row on a phone: picture, name, then each column as a labelled line. */
+/* ------------------------------------------------------------------ wide tables */
+/* the column that names each row stays in view while the rest slides under it */
+.flow table.tw .tw-name {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--r-bg);
+  box-shadow: inset -1px 0 0 var(--r-line);
+}
+/* a cell of long text is given room, instead of a narrow strip that makes its whole row screens tall */
+.flow table.tw .tw-long {
+  min-width: 15em;
+  max-width: 24em;
+}
+.flow table img {
+  max-height: 140px;
+  width: auto;
+}
 .flow table caption {
   caption-side: top;
   text-align: left;
   font-size: 0.95em;
   color: var(--r-muted);
   padding: 0 0 0.5em;
-}
-.flow .tc-switch {
-  float: right;
-  width: 34px;
-  height: 28px;
-  margin: -2px 0 4px 8px;
-  border: 1px solid var(--r-line);
-  border-radius: 9px;
-  background: transparent center / 16px no-repeat;
-  color: var(--r-ink);
-  cursor: pointer;
-  -webkit-mask: none;
-  position: relative;
-}
-.flow .tc-switch::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  margin: auto;
-  width: 15px;
-  height: 15px;
-  background: currentColor;
-  opacity: 0.7;
-  /* a small grid: "show as a table" */
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6'%3E%3Crect x='1.5' y='2' width='13' height='12' rx='2'/%3E%3Cpath d='M1.5 6.5h13M1.5 10.5h13M6 2v12'/%3E%3C/svg%3E") center / contain no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6'%3E%3Crect x='1.5' y='2' width='13' height='12' rx='2'/%3E%3Cpath d='M1.5 6.5h13M1.5 10.5h13M6 2v12'/%3E%3C/svg%3E") center / contain no-repeat;
-}
-.flow table.tc-grid .tc-switch::before {
-  /* stacked cards: "show as cards" */
-  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6'%3E%3Crect x='1.5' y='1.5' width='13' height='5.5' rx='1.8'/%3E%3Crect x='1.5' y='9' width='13' height='5.5' rx='1.8'/%3E%3C/svg%3E");
-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6'%3E%3Crect x='1.5' y='1.5' width='13' height='5.5' rx='1.8'/%3E%3Crect x='1.5' y='9' width='13' height='5.5' rx='1.8'/%3E%3C/svg%3E");
-}
-@media (min-width: 761px) {
-  .flow .tc-switch {
-    display: none;
-  }
-}
-@media (max-width: 760px) {
-  .flow table.tc:not(.tc-grid) {
-    display: block;
-    overflow: visible;
-    font-size: 0.8em;
-    content-visibility: visible;
-    contain-intrinsic-size: none;
-  }
-  .flow table.tc:not(.tc-grid) caption {
-    display: block;
-  }
-  .flow table.tc:not(.tc-grid) thead,
-  .flow table.tc:not(.tc-grid) .tc-head {
-    display: none;
-  }
-  .flow table.tc:not(.tc-grid) tbody {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-  .flow table.tc:not(.tc-grid) tr {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    padding: 14px 15px 13px;
-    border: 1px solid var(--r-line);
-    border-radius: 16px;
-    background: color-mix(in srgb, var(--r-ink) 2.5%, transparent);
-    /* rows far off screen skip layout and paint: long lists scroll smoothly */
-    content-visibility: auto;
-    contain-intrinsic-size: auto 300px;
-    break-inside: avoid;
-  }
-  .flow table.tc:not(.tc-grid) td,
-  .flow table.tc:not(.tc-grid) th {
-    display: block;
-    border: 0;
-    padding: 0;
-    text-align: left;
-    font-weight: 400;
-    line-height: 1.45;
-    overflow-wrap: anywhere;
-  }
-  .flow table.tc:not(.tc-grid) td[data-label]::before,
-  .flow table.tc:not(.tc-grid) th[data-label]::before {
-    content: attr(data-label);
-    display: block;
-    margin-bottom: 1px;
-    font: 500 10px/1.4 var(--mono);
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--r-muted);
-  }
-  .flow table.tc:not(.tc-grid) .tc-pic {
-    order: -2;
-    margin: -4px -5px 4px;
-  }
-  .flow table.tc:not(.tc-grid) .tc-pic img {
-    display: block;
-    width: 100%;
-    height: auto;
-    max-height: 210px;
-    object-fit: cover;
-    border-radius: 11px;
-  }
-  .flow table.tc:not(.tc-grid) .tc-pic img + img {
-    display: none;
-  }
-  .flow table.tc:not(.tc-grid) .tc-title {
-    order: -1;
-    font-family: var(--r-font, inherit);
-    font-size: 1.3em;
-    font-weight: 600;
-    line-height: 1.25;
-    color: var(--r-ink);
-  }
-  .flow table.tc:not(.tc-grid) .tc-empty {
-    display: none;
-  }
-}
-/* the grid, when chosen: wide cells wrap instead of stretching every row */
-.flow table.tc.tc-grid td {
-  min-width: 6em;
-  max-width: 24em;
 }
 
 /* references at the end of an article: numbers in view, no slanted titles, no stretched gaps */

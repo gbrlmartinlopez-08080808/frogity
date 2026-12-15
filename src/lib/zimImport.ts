@@ -223,27 +223,39 @@ export async function entryHtml(z: Zim, e: ZimEntry, bytes: Uint8Array, source?:
     }
   }
 
+  // pictures: looked up and read a few at a time (an article with dozens of them opens in a fraction of the time it took one by one),
+  // then kept in the page's own order until the budget for one page is spent
+  const imgs = Array.from(doc.querySelectorAll('img'));
+  const got: ({ bytes: Uint8Array; mime: string } | null)[] = new Array(imgs.length).fill(null);
+  let nextImg = 0;
+  const worker = async () => {
+    while (nextImg < imgs.length) {
+      const k = nextImg++;
+      const img = imgs[k];
+      const src = img.getAttribute('src') || img.getAttribute('data-src') || '';
+      try {
+        const t = joinPath(e.path, src) !== null ? await entryForLink(z, e, src) : null;
+        if (!t || !/^image\//.test(t.mime)) continue;
+        const { bytes: ib } = await z.content(t);
+        got[k] = { bytes: ib, mime: t.mime };
+      } catch {
+        /* left out */
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(4, imgs.length) }, worker));
   let total = 0;
-  for (const img of Array.from(doc.querySelectorAll('img'))) {
+  for (let k = 0; k < imgs.length; k++) {
+    const img = imgs[k];
     img.removeAttribute('srcset');
     img.removeAttribute('loading');
-    const src = img.getAttribute('src') || img.getAttribute('data-src') || '';
-    const t = joinPath(e.path, src) !== null ? await entryForLink(z, e, src).catch(() => null) : null;
-    if (!t || !/^image\//.test(t.mime)) {
+    const g = got[k];
+    if (!g || g.bytes.length > MAX_IMAGE || total + g.bytes.length > MAX_IMAGES_TOTAL) {
       img.remove();
       continue;
     }
-    try {
-      const { bytes: ib } = await z.content(t);
-      if (ib.length > MAX_IMAGE || total + ib.length > MAX_IMAGES_TOTAL) {
-        img.remove();
-        continue;
-      }
-      total += ib.length;
-      img.setAttribute('src', await toDataUrl(ib, t.mime));
-    } catch {
-      img.remove();
-    }
+    total += g.bytes.length;
+    img.setAttribute('src', await toDataUrl(g.bytes, g.mime));
   }
 
   // links to other entries: when the archive is on the shelf they open the linked article ("#zim:ns/path", handled by the
@@ -292,4 +304,71 @@ async function importEntry(z: Zim, e: ZimEntry, entry: ZimEntry, bytes: Uint8Arr
     return importFile(new Blob([eb.slice()], { type: 'application/epub+zip' }), `${safeName(page.title)}.epub`);
   }
   return importFile(new Blob([page.html], { type: 'text/html' }), `${safeName(page.title)}.html`, { title: page.title, author: archive.creator });
+}
+
+// ------------------------------------------------------------------ previews for the archive's cards
+
+export interface ZimPreview {
+  /** the article's first real picture, as an object URL */
+  img?: string;
+  /** its opening words */
+  text?: string;
+}
+const previews = new Map<string, Promise<ZimPreview>>();
+let running = 0;
+const waiting: (() => void)[] = [];
+const slot = async () => {
+  if (running >= 2) await new Promise<void>((r) => waiting.push(r));
+  running++;
+};
+const release = () => {
+  running--;
+  waiting.shift()?.();
+};
+
+/** A card's picture and opening words, read from the article itself (two at a time, each once per visit). */
+export function zimPreview(z: Zim, key: string, entry: () => Promise<ZimEntry | null>): Promise<ZimPreview> {
+  let p = previews.get(key);
+  if (!p) {
+    p = (async () => {
+      await slot();
+      try {
+        const e = await entry();
+        if (!e || !isHtml(e.mime)) return {};
+        const { entry: r, bytes } = await z.content(e);
+        const doc = new DOMParser().parseFromString(new TextDecoder().decode(bytes), 'text/html');
+        doc.querySelectorAll(CHROME.join(',') + ',table.infobox td:empty,.navbox,.hatnote').forEach((n) => n.remove());
+        const out: ZimPreview = {};
+        for (const para of Array.from(doc.querySelectorAll('p'))) {
+          const t = (para.textContent ?? '').replace(/\[[^\]]{1,12}\]/g, '').replace(/\s+/g, ' ').trim();
+          if (t.length < 50) continue;
+          out.text = t.length > 200 ? t.slice(0, 200).replace(/\s+\S*$/, '') + '…' : t;
+          break;
+        }
+        let tried = 0;
+        for (const img of Array.from(doc.querySelectorAll('img'))) {
+          if (tried >= 5) break;
+          const w = Number(img.getAttribute('width') || 0);
+          const h = Number(img.getAttribute('height') || 0);
+          const src = img.getAttribute('src') || img.getAttribute('data-src') || '';
+          // icons, flags and little symbols are not the article's picture
+          if ((w && w < 64) || (h && h < 48) || /\.svg(\.png)?$/i.test(src) || joinPath(r.path, src) === null) continue;
+          tried++;
+          const t = await entryForLink(z, r, src).catch(() => null);
+          if (!t || !/^image\/(jpeg|png|webp|gif)/.test(t.mime)) continue;
+          const { bytes: ib } = await z.content(t).catch(() => ({ bytes: new Uint8Array() }));
+          if (ib.length < 1200 || ib.length > 900_000) continue;
+          out.img = URL.createObjectURL(new Blob([ib as Uint8Array<ArrayBuffer>], { type: t.mime }));
+          break;
+        }
+        return out;
+      } catch {
+        return {};
+      } finally {
+        release();
+      }
+    })();
+    previews.set(key, p);
+  }
+  return p;
 }

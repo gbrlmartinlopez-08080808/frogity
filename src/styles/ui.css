@@ -3851,3 +3851,29 @@
 .zim-more { margin: 10px auto 0; }
 .zim-read { display: flex; flex-direction: column; margin: 0 0 12px; }
 .zim-read .zim-row:last-child { border-bottom: 0; }
+
+/* the archive: search, the line above the articles (count, surprise, list or cards), and the cards themselves */
+.zim-search { position: relative; display: flex; align-items: center; }
+.zim-search > .icon { position: absolute; left: 13px; color: var(--muted); pointer-events: none; }
+.zim-search .field { width: 100%; padding-left: 38px; padding-right: 38px; }
+.zim-clear { position: absolute; right: 6px; width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--muted); }
+.zim-bar { display: flex; align-items: center; gap: 8px; margin: 10px 2px 8px; }
+.zim-bar .zim-note { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zim-dice { flex: none; height: 28px; padding: 0 10px; border: 0; border-radius: 999px; background: none; box-shadow: inset 0 0 0 1px var(--line); color: inherit; font: 500 11.5px var(--sans); }
+.zim-views { flex: none; display: flex; padding: 2px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--line); }
+.zim-views button { width: 30px; height: 24px; display: grid; place-items: center; border: 0; border-radius: 8px; background: none; color: var(--muted); transition: background 0.15s, color 0.15s; }
+.zim-views button.on { background: var(--ink, currentColor); color: var(--bg, #fff); }
+.zim-list.zim-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 10px; align-content: start; padding: 2px 4px 8px; }
+.zim-card { position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 0 0 10px; border: 0; border-radius: 14px; background: var(--surface-2, var(--surface)); box-shadow: inset 0 0 0 1px var(--line); color: inherit; font: inherit; text-align: left; overflow: hidden; content-visibility: auto; contain-intrinsic-size: auto 190px; transition: transform 0.12s ease; }
+.zim-card:active { transform: scale(0.98); }
+.zim-card:disabled { opacity: 0.6; }
+.zim-pic { position: relative; display: block; aspect-ratio: 16 / 10; background: color-mix(in srgb, var(--ink, #000) 6%, transparent); overflow: hidden; }
+.zim-pic::before { content: attr(data-l); position: absolute; inset: 0; display: grid; place-items: center; font: 600 30px/1 var(--serif, serif); color: color-mix(in srgb, var(--ink, #000) 22%, transparent); }
+.zim-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: zim-in 0.25s ease both; }
+.zim-pic .zim-kind { position: absolute; left: 8px; bottom: 8px; background: var(--surface, #fff); }
+.zim-busy { position: absolute; inset: 0; display: grid; place-items: center; background: color-mix(in srgb, var(--surface, #fff) 70%, transparent); }
+.zim-card b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin: 6px 10px 0; font-size: 14px; line-height: 1.25; font-weight: 600; }
+.zim-card small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin: 0 10px; font-size: 11.5px; line-height: 1.38; color: var(--muted); animation: zim-in 0.25s ease both; }
+.zim-card .zim-line { display: block; height: 9px; width: 70%; border-radius: 5px; background: color-mix(in srgb, var(--ink, #000) 7%, transparent); animation: none; }
+.zim-list.zim-cards .zim-more { grid-column: 1 / -1; }
+@keyframes zim-in { from { opacity: 0; } to { opacity: 1; } }

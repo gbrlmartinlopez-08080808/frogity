@@ -63,7 +63,14 @@ function runsOf(root: HTMLElement): HTMLElement[][] {
 }
 
 export function windowFlow(root: HTMLElement, scroller: HTMLElement, memoKey = ''): (Windowed & { nested: boolean }) | null {
-  if (root.querySelector('.chunk') || root.querySelectorAll(BLOCKS).length < WINDOW_FROM) return null;
+  root.classList.remove('whole');
+  if (root.querySelector('.chunk')) return null;
+  if (root.querySelectorAll(BLOCKS).length < WINDOW_FROM) {
+    // a shorter text is simply laid out whole: blocks that size themselves only as they come into view would push the page about
+    // (most of all when going back up after a jump), and a few hundred blocks cost little to lay out
+    root.classList.add('whole');
+    return null;
+  }
   const runs = runsOf(root);
   const kids = runs.flat();
   const nested = kids.some((k) => k.parentElement !== root);
@@ -175,6 +182,40 @@ export function windowFlow(root: HTMLElement, scroller: HTMLElement, memoKey = '
       }
     }
   };
+  // A piece that is drawn can still change height afterwards (a picture decoded late, a font arriving). Below the reader that is
+  // harmless; above, it would push the text on screen away. So such a change is learnt, and when it happens above the screen the
+  // page is moved by the same amount in the same frame, before anything is painted.
+  const lastH = new Map<number, number>();
+  const ro = new ResizeObserver((entries) => {
+    if (dead) return;
+    const t = top();
+    let shift = 0;
+    for (const en of entries) {
+      const i = pieces.indexOf(en.target as HTMLElement);
+      if (i < 0) continue;
+      const h = (en.target as HTMLElement).getBoundingClientRect().height;
+      // switched off: its height is only noted (changes of the estimates are kept in place where they are made)
+      if (pieces[i].hasAttribute('data-off')) {
+        lastH.set(i, h);
+        continue;
+      }
+      const was = lastH.get(i);
+      lastH.set(i, h);
+      if (was == null || Math.abs(h - was) < 0.5) continue;
+      if (seen.has(i)) {
+        sumH += h - (seen.get(i) ?? h);
+        seen.set(i, h);
+        pieces[i].style.setProperty('--h', `${h}px`);
+      }
+      if ((en.target as HTMLElement).getBoundingClientRect().bottom <= t + 1) shift += h - was;
+    }
+    if (Math.abs(shift) > 0.5) {
+      quietUntil = performance.now() + 120;
+      mute = quietUntil;
+      scroller.scrollTop += shift;
+    }
+  });
+  pieces.forEach((p) => ro.observe(p));
   const memoKeyFull = () => (memoKey ? `win:${memoKey}` : '');
   let saveT = 0;
   const save = () => {
@@ -349,6 +390,7 @@ export function windowFlow(root: HTMLElement, scroller: HTMLElement, memoKey = '
     refresh: kick,
     destroy() {
       dead = true;
+      ro.disconnect();
       cancelAnimationFrame(raf);
       clearTimeout(idle);
       clearTimeout(saveT);
