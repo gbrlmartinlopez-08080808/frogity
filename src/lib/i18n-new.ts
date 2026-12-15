@@ -658,6 +658,11 @@ export const NEW: [string, string, string][] = [
   ["surprise", "sorpresa", "surprise"],
   ["“Surprise me” opens an article at random.", "«Sorpréndeme» abre un artículo al azar.", "« Surprends-moi » ouvre un article au hasard."],
   ["faster", "más rápido", "plus rapide"],
+  ["always", "siempre", "toujours"],
+  ["status", "estado", "état"],
   ["Articles with many pictures open faster, and an archive opened before shows its front page at once.", "Los artículos con muchas imágenes se abren más rápido, y un archivo ya abierto muestra su portada al instante.", "Les articles avec beaucoup d’images s’ouvrent plus vite, et une archive déjà ouverte affiche son accueil tout de suite."],
+  ["The Liquid view of a PDF always opens: if it is ever found empty, it is drawn again by itself within seconds, and a conversion left half done (the app closed in the middle) carries on.", "La vista Liquid de un PDF siempre se abre: si alguna vez aparece vacía, se vuelve a dibujar sola en unos segundos, y una conversión que se quedó a medias (la app se cerró en mitad) continúa.", "La vue Liquid d’un PDF s’ouvre toujours : si elle est un jour vide, elle se redessine toute seule en quelques secondes, et une conversion restée à moitié (l’app fermée en cours) reprend."],
+  ["While a PDF is being converted, how far it has got is always on screen, never a blank page.", "Mientras un PDF se convierte, siempre ves cuánto lleva, nunca una página en blanco.", "Pendant qu’un PDF est converti, son avancement est toujours affiché, jamais une page blanche."],
+  ["A PDF already converted opens straight in Liquid, without waiting for the PDF file itself to load.", "Un PDF ya convertido se abre directamente en Liquid, sin esperar a que cargue el propio archivo PDF.", "Un PDF déjà converti s’ouvre directement en Liquid, sans attendre que le fichier PDF lui-même se charge."],
   ["“Surprise me” opens a real article to read, not a category page, a list or a stub of a few lines, and not one you already have.", "«Sorpréndeme» abre un artículo de verdad para leer, no una página de categoría, una lista ni un esbozo de pocas líneas, y no uno que ya tengas.", "« Surprends-moi » ouvre un vrai article à lire, pas une page de catégorie, une liste ou une ébauche de quelques lignes, ni un article que tu as déjà."],
 ];

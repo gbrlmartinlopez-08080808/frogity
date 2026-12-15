@@ -708,6 +708,9 @@ export async function rebuildLiquid(doc: DocMeta) {
   queueScan(doc);
 }
 
+/** Is something being done for this document right now (or waiting its turn)? */
+export const isWorking = (id: string) => lanes.some((l) => l.busyWith === id || l.waiting(id));
+
 /** Starts (or restarts) the preparation of a document, e.g. "Try again" after it failed. */
 export function prepareNow(doc: DocMeta) {
   const busy = lanes.some((l) => l.busyWith === doc.id || l.waiting(doc.id));

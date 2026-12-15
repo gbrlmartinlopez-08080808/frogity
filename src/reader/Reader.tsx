@@ -41,7 +41,7 @@ import { flowKids, windowFlow, windowMoved, type Windowed } from './windowing';
 import { Finale } from './Finale';
 import { FormSheet } from './FormSheet';
 import { detectForm, type FormModel } from '../lib/forms';
-import { LQ_VERSION, focusDoc, liquidPageStore, pageStore, prepareNow, queueScan, rebuildLiquid, useLiquid, type Prep } from '../lib/scan';
+import { LQ_VERSION, focusDoc, isWorking, liquidPageStore, pageStore, prepareNow, queueScan, rebuildLiquid, useLiquid, type Prep } from '../lib/scan';
 import { KIND_LABEL } from '../lib/formats/detect';
 import { fontById } from '../lib/fonts';
 import { guessLang } from '../lib/tts';
@@ -214,7 +214,16 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
   /** a PDF's Liquid view that is still being made (it grows while you read) */
   const growing = isPdf && liquid && !liq.ready;
   // (until the book's state is known — a few milliseconds — nothing is said, so a finished book never flashes a status)
-  const showGrowth = growing && liq.known;
+  // …unless that takes more than a moment: then what is happening is said all the same, never an empty page
+  const [slowKnown, setSlowKnown] = useState(false);
+  useEffect(() => {
+    if (!growing || liq.known) return setSlowKnown(false);
+    const t = setTimeout(() => setSlowKnown(true), 900);
+    return () => clearTimeout(t);
+  }, [growing, liq.known]);
+  const showGrowth = growing && (liq.known || slowKnown);
+  /** drawn again from what is kept (bumped when the view is found empty) */
+  const [redraw, setRedraw] = useState(0);
   /** a Liquid view that flips pages (set in the typography sheet) */
   const paged = !!settings.pageFlip && liquid && (content?.type === 'flow' || content?.type === 'pdf');
   // the first PDF ever opened: a few words on what Liquid mode is, and why it is sometimes instant and sometimes slow
@@ -281,8 +290,9 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
   // ---------------------------------------------------------------- liquid html
   useLayoutEffect(() => {
     const root = flowRef.current;
-    if (!root || !content || !liquid) return;
-    if (content.type === 'flow') {
+    // a PDF's Liquid view comes from what was made of it, so it never waits for the PDF file itself to be opened
+    if (!root || !liquid || (!content && !isPdf)) return;
+    if (content?.type === 'flow') {
       root.innerHTML = content.liquid.html;
       tidyTables(root);
       delete root.dataset.wrapped;
@@ -290,7 +300,7 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
       setFlowReady((n) => n + 1);
       return;
     }
-    if (content.type !== 'pdf') return;
+    if (!isPdf || (content && content.type !== 'pdf')) return;
     let alive = true;
     // the view that is on screen stays until the next one is there (no blank flash, no jump back to the top)
     const keep = readingPlace();
@@ -330,7 +340,7 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
       alive = false;
       liveStop.current();
     };
-  }, [content, liquid, liq.ready]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [content, liquid, liq.ready, redraw]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** A growing view with every page in it and nothing still being read. */
   const liveComplete = (root: HTMLElement) => !!doc.pages && !root.querySelector('[data-wait],[data-gap]') && !!root.querySelector(`.pg[data-page="${doc.pages}"]`);
@@ -517,6 +527,66 @@ export function Reader({ doc, onClose, onConvert, onOpenDoc }: { doc: DocMeta; o
       windowed.current = null;
     };
   }, [flowReady, scroller, liquid, paged, growing]);
+
+  // The Liquid view is never left empty. Every second it is checked that some text (or a picture, or the status of the
+  // conversion) is on screen; after three empty seconds it is put right, a step at a time: the far parts of a long book
+  // switched on again, then the view drawn again from what is kept, then (a PDF) made again from the file. And a PDF whose
+  // conversion has nothing working on it any more (the app was closed in the middle, a job was lost) is started again.
+  useEffect(() => {
+    if (!liquid || paged || !scroller || (!content && !isPdf)) return;
+    let blank = 0;
+    let step = 0;
+    let lastKick = 0;
+    const seen = () => {
+      const root = flowRef.current;
+      if (!root) return false;
+      if (document.querySelector('.lq-status-wrap .lq-status')) return true;
+      const r = scroller.getBoundingClientRect();
+      const x = r.left + r.width / 2;
+      for (const f of [0.2, 0.35, 0.5, 0.65, 0.8]) {
+        for (const dx of [-r.width * 0.25, 0, r.width * 0.25]) {
+          const el = document.elementFromPoint(x + dx, r.top + r.height * f);
+          if (el && el !== root && root.contains(el) && !el.matches('.chunk') && ((el.textContent ?? '').trim() || el.closest('img,figure,svg,math'))) return true;
+        }
+      }
+      // nothing under those points: some text anywhere on screen will do (short pages, wide margins)
+      return Array.from(root.querySelectorAll<HTMLElement>('p,li,h1,h2,h3,h4,figure,img,td,blockquote,pre')).some((el) => {
+        const b = el.getBoundingClientRect();
+        return b.bottom > r.top && b.top < r.bottom && b.height > 0 && ((el.textContent ?? '').trim() || el.tagName === 'IMG');
+      });
+    };
+    const t = window.setInterval(() => {
+      if (document.hidden) return;
+      // a conversion nobody is working on: start it again (it carries on from the pages already done)
+      if (isPdf && !liq.ready && !liq.none && !liq.error && Date.now() - lastKick > 6000 && !isWorking(doc.id)) {
+        lastKick = Date.now();
+        prepareNow(doc);
+      }
+      if (seen()) {
+        blank = 0;
+        return;
+      }
+      if (++blank < 3) return;
+      blank = 0;
+      // text is there but out of view (a far part of a long book not switched on): only that is put right, the
+      // view is never drawn again under the reader, which would lose their place
+      const empty = (flowRef.current?.textContent ?? '').trim().length < 20;
+      if (!empty) step = 0;
+      else if (step === 0) step = 1; // nothing at all there: straight to drawing it again
+      console.warn('liquid view empty: putting it right, step', step);
+      if (step === 0) {
+        windowed.current?.refresh();
+        setFlowReady((n) => n + 1);
+      } else if (!empty) {
+        return;
+      } else if (step === 1) {
+        if (scroller.scrollTop > scroller.scrollHeight) scroller.scrollTop = 0;
+        setRedraw((n) => n + 1);
+      } else if (step === 2 && isPdf) void rebuildLiquid(doc);
+      step++;
+    }, 1000);
+    return () => clearInterval(t);
+  }, [liquid, paged, scroller, content, liq.ready, liq.none, liq.error, doc.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // does this PDF look like a form? If so, offer to fill it in
   useEffect(() => {

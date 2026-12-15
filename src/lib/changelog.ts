@@ -16,6 +16,20 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    v: '8.0.17',
+    date: '2026-12-15',
+    areas: [
+      {
+        dir: 'liquid',
+        items: [
+          { file: 'always', what: 'The Liquid view of a PDF always opens: if it is ever found empty, it is drawn again by itself within seconds, and a conversion left half done (the app closed in the middle) carries on.' },
+          { file: 'status', what: 'While a PDF is being converted, how far it has got is always on screen, never a blank page.' },
+          { file: 'faster', what: 'A PDF already converted opens straight in Liquid, without waiting for the PDF file itself to load.' },
+        ],
+      },
+    ],
+  },
+  {
     v: '8.0.16',
     date: '2026-12-15',
     areas: [

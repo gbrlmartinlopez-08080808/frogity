@@ -608,3 +608,40 @@ for (const big of [false, true]) {
     expect(await page.evaluate(() => (window as any).__shifts)).toEqual([]);
   });
 }
+
+test('the Liquid view of a PDF is never left empty: emptied, lost or left half done, it comes back by itself', async ({ page }) => {
+  test.setTimeout(120_000);
+  await openLibrary(page);
+  await page.evaluate(async () => { const db = await import('/src/lib/db.ts'); await db.put('kv', 'lq-intro', true); await db.put('kv', 'tip:liquid', 1); });
+  const pdf = new URL('./pdfs/tracemonkey.pdf', import.meta.url).pathname;
+  const open = async () => {
+    await page.getByRole('button', { name: 'Add', exact: true }).waitFor();
+    await page.locator('input[type=file][multiple]:not([capture])').setInputFiles([pdf]);
+    await page.locator('.reader').waitFor();
+    await page.getByRole('button', { name: 'Got it' }).click({ timeout: 1500 }).catch(() => {});
+  };
+  const text = () => page.evaluate(() => (document.querySelector('.flow')?.textContent ?? '').trim().length);
+  await open();
+  await page.evaluate(() => document.querySelector<HTMLElement>('.reader button[aria-label="More"]')?.click());
+  await page.getByRole('button', { name: /Liquid view/ }).first().click();
+  const id = await page.evaluate(async () => (await import('/src/lib/store.ts')).getState().docs.find((d) => d.kind === 'pdf').id);
+  await expect.poll(() => page.evaluate(async (id) => (await import('/src/lib/scan.ts')).liquidState(id).ready, id), { timeout: 60_000 }).toBe(true);
+  await expect.poll(text, { timeout: 10_000 }).toBeGreaterThan(50_000);
+  // whatever empties it under the reader, it is drawn again
+  await page.evaluate(() => { document.querySelector('.flow')!.innerHTML = ''; });
+  await expect.poll(text, { timeout: 10_000 }).toBeGreaterThan(50_000);
+  // a conversion left half done, nothing working on it, the kept view gone: something is said at once, then it is finished
+  await page.evaluate(async (id) => {
+    const db = await import('/src/lib/db.ts');
+    const sc = await import('/src/lib/scan.ts');
+    await db.del('cache', `${id}:${sc.LQ_VERSION}`);
+    await db.put('kv', `liquid:${id}`, 'pending');
+  }, id);
+  await page.reload();
+  await open();
+  await expect(async () => {
+    const shown = await page.evaluate(() => !!document.querySelector('.lq-status-wrap') || (document.querySelector('.flow')?.textContent ?? '').trim().length > 0);
+    expect(shown).toBe(true);
+  }).toPass({ timeout: 3000 });
+  await expect.poll(text, { timeout: 60_000 }).toBeGreaterThan(50_000);
+});
