@@ -1,6 +1,6 @@
 {
  "v": 4,
- "built": "2026-12-14T21:11:13.361Z",
+ "built": "2026-12-15T19:42:30.240Z",
  "note": "Curated by Frogity; elections from Wikidata, refreshed through the day. Dates can move: check the organisers for the latest.",
  "events": [
   {
@@ -3519,6 +3519,22 @@
   },
   {
    "k": "election",
+   "t": "Indian general election",
+   "w": "India",
+   "a": "2029-01-01",
+   "when": "2029",
+   "cc": [
+    "in"
+   ],
+   "icon": {
+    "cc": "in"
+   },
+   "level": "national",
+   "wiki": "Indian general election",
+   "auto": true
+  },
+  {
+   "k": "election",
    "t": "Saxony state election",
    "w": "Germany",
    "a": "2029-01-01",
@@ -3563,22 +3579,6 @@
    },
    "level": "national",
    "wiki": "2029 Equatorial Guinean presidential election",
-   "auto": true
-  },
-  {
-   "k": "election",
-   "t": "Indian general election",
-   "w": "India",
-   "a": "2029-01-01",
-   "when": "2029",
-   "cc": [
-    "in"
-   ],
-   "icon": {
-    "cc": "in"
-   },
-   "level": "national",
-   "wiki": "Indian general election",
    "auto": true
   },
   {
