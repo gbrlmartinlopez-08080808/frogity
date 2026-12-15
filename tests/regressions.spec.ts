@@ -517,3 +517,37 @@ test('the welcome asks for a reading voice for each language (woman, man or the 
   expect(s.readLangs).toContain('fr');
   expect(errors).toEqual([]);
 });
+
+test('a wide table becomes cards on a phone, with its pictures, and switches back to the grid', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openLibrary(page);
+  const path = await import('node:path');
+  await page.locator('input[type=file][multiple]:not([capture])').setInputFiles([path.join(process.cwd(), 'tests/fixtures/parks.html')]);
+  await expect(page.locator('.reader')).toBeVisible({ timeout: 20000 });
+  const table = page.locator('.flow table.tc');
+  await expect(table).toHaveCount(1, { timeout: 15000 });
+  const card = await page.evaluate(() => {
+    const t = document.querySelector('.flow table.tc')!;
+    const row = t.querySelectorAll('tr')[1] as HTMLElement;
+    return {
+      display: getComputedStyle(row).display,
+      title: row.querySelector('.tc-title')?.textContent,
+      picture: !!row.querySelector('.tc-pic img'),
+      labels: [...row.querySelectorAll<HTMLElement>('[data-label]')].map((c) => c.dataset.label),
+      // nothing sticks out sideways: no table to scroll, no page to scroll
+      sideways: t.scrollWidth - t.clientWidth + document.documentElement.scrollWidth - innerWidth,
+    };
+  });
+  expect(card).toEqual({ display: 'flex', title: 'Acadia', picture: true, labels: ['Location', 'Date established as park', 'Area (2023)', 'Recreation visitors (2022)', 'Description'], sideways: 0 });
+  // the numbers of the references are inside the page, the titles upright
+  const refs = await page.evaluate(() => {
+    const ol = [...document.querySelectorAll('.flow ol')].pop()!;
+    const li = ol.querySelector('li')!;
+    return { visible: getComputedStyle(li).contentVisibility !== 'auto', italic: getComputedStyle(li.querySelector('cite')!).fontStyle, left: getComputedStyle(li).textAlign };
+  });
+  expect(refs).toEqual({ visible: true, italic: 'normal', left: 'left' });
+  await table.locator('.tc-switch').click();
+  await expect(table).toHaveClass(/tc-grid/);
+  await expect(page.locator('.reader')).toBeVisible();
+  expect(await page.evaluate(() => getComputedStyle(document.querySelectorAll('.flow table.tc tr')[1]).display)).toBe('table-row');
+});

@@ -16,6 +16,20 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    v: '8.0.14',
+    date: '2026-12-15',
+    areas: [
+      {
+        dir: 'tables',
+        items: [
+          { file: 'cards', what: 'Wide tables on a phone become one card per row: its picture, its name, then each column. A button above switches back to the table.' },
+          { file: 'smooth', what: 'Long tables and pages full of pictures scroll smoothly.' },
+          { file: 'references', what: 'Lists of references show their numbers, without slanted titles or stretched gaps between words.' },
+        ],
+      },
+    ],
+  },
+  {
     v: '8.0.13',
     date: '2026-12-11',
     areas: [

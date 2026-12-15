@@ -638,4 +638,11 @@ export const NEW: [string, string, string][] = [
   ["Pick the languages you read in. Their dictionaries and the voices you choose download once, in the background, and then work offline.", "Elige los idiomas en los que lees. Sus diccionarios y las voces que elijas se descargan una vez, en segundo plano, y luego funcionan sin conexión.", "Choisis les langues dans lesquelles tu lis. Leurs dictionnaires et les voix choisies se téléchargent une fois, en arrière-plan, puis marchent hors ligne."],
   ["Your reading voice.", "Tu voz de lectura.", "Ta voix de lecture."],
   ["Open the short guide", "Abrir la guía breve", "Ouvrir le petit guide"],
+  ["Show as a table", "Ver como tabla", "Afficher en tableau"],
+  ["Show as cards", "Ver como fichas", "Afficher en fiches"],
+  ["Wide tables on a phone become one card per row: its picture, its name, then each column. A button above switches back to the table.", "En el móvil, las tablas anchas se muestran como una ficha por fila: su imagen, su nombre y luego cada columna. Un botón encima vuelve a la tabla.", "Sur un téléphone, les tableaux larges deviennent une fiche par ligne : son image, son nom, puis chaque colonne. Un bouton au-dessus revient au tableau."],
+  ["Long tables and pages full of pictures scroll smoothly.", "Las tablas largas y las páginas llenas de imágenes se desplazan con fluidez.", "Les longs tableaux et les pages pleines d’images défilent sans à-coups."],
+  ["Lists of references show their numbers, without slanted titles or stretched gaps between words.", "Las listas de referencias muestran sus números, sin títulos en cursiva ni huecos estirados entre palabras.", "Les listes de références montrent leurs numéros, sans titres en italique ni espaces étirés entre les mots."],
+  ["cards", "fichas", "fiches"],
+  ["smooth", "fluidez", "fluidité"],
 ];
