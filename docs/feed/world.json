@@ -1,6 +1,6 @@
 {
  "v": 4,
- "built": "2026-12-17T15:14:05.428Z",
+ "built": "2026-12-17T20:40:58.490Z",
  "note": "Curated by Frogity; elections from Wikidata, refreshed through the day. Dates can move: check the organisers for the latest.",
  "events": [
   {
@@ -2195,22 +2195,6 @@
   },
   {
    "k": "election",
-   "t": "Serbian presidential election",
-   "w": "Serbia",
-   "a": "2027-01-01",
-   "when": "2027",
-   "cc": [
-    "rs"
-   ],
-   "icon": {
-    "cc": "rs"
-   },
-   "level": "national",
-   "wiki": "2027 Serbian presidential election",
-   "auto": true
-  },
-  {
-   "k": "election",
    "t": "Albanian presidential election",
    "w": "Albania",
    "a": "2027-01-01",
@@ -2223,22 +2207,6 @@
    },
    "level": "national",
    "wiki": "2027 Albanian presidential election",
-   "auto": true
-  },
-  {
-   "k": "election",
-   "t": "Tyrolean state election",
-   "w": "Austria",
-   "a": "2027-01-01",
-   "when": "2027",
-   "cc": [
-    "at"
-   ],
-   "icon": {
-    "cc": "at"
-   },
-   "level": "regional",
-   "wiki": "2027 Tyrolean state election",
    "auto": true
   },
   {
@@ -2303,6 +2271,38 @@
    },
    "level": "national",
    "wiki": "Slovak parliamentary election",
+   "auto": true
+  },
+  {
+   "k": "election",
+   "t": "Tyrolean state election",
+   "w": "Austria",
+   "a": "2027-01-01",
+   "when": "2027",
+   "cc": [
+    "at"
+   ],
+   "icon": {
+    "cc": "at"
+   },
+   "level": "regional",
+   "wiki": "2027 Tyrolean state election",
+   "auto": true
+  },
+  {
+   "k": "election",
+   "t": "Serbian presidential election",
+   "w": "Serbia",
+   "a": "2027-01-01",
+   "when": "2027",
+   "cc": [
+    "rs"
+   ],
+   "icon": {
+    "cc": "rs"
+   },
+   "level": "national",
+   "wiki": "2027 Serbian presidential election",
    "auto": true
   },
   {
@@ -2579,21 +2579,6 @@
   },
   {
    "k": "election",
-   "t": "German presidential election",
-   "w": "Germany",
-   "a": "2027-01-30",
-   "cc": [
-    "de"
-   ],
-   "icon": {
-    "cc": "de"
-   },
-   "level": "national",
-   "wiki": "2027 German presidential election",
-   "auto": true
-  },
-  {
-   "k": "election",
    "t": "New South Wales state election",
    "w": "Australia",
    "a": "2027-01-30",
@@ -2605,6 +2590,21 @@
    },
    "level": "regional",
    "wiki": "2027 New South Wales state election",
+   "auto": true
+  },
+  {
+   "k": "election",
+   "t": "German presidential election",
+   "w": "Germany",
+   "a": "2027-01-30",
+   "cc": [
+    "de"
+   ],
+   "icon": {
+    "cc": "de"
+   },
+   "level": "national",
+   "wiki": "2027 German presidential election",
    "auto": true
   },
   {
@@ -3438,34 +3438,18 @@
   },
   {
    "k": "election",
-   "t": "Thuringian state election",
-   "w": "Germany",
+   "t": "Pakistani general election",
+   "w": "Pakistan",
    "a": "2029-01-01",
    "when": "2029",
    "cc": [
-    "de"
+    "pk"
    ],
    "icon": {
-    "cc": "de"
+    "cc": "pk"
    },
-   "level": "regional",
-   "wiki": "2029 Thuringian state election",
-   "auto": true
-  },
-  {
-   "k": "election",
-   "t": "Brandenburg state election",
-   "w": "Germany",
-   "a": "2029-01-01",
-   "when": "2029",
-   "cc": [
-    "de"
-   ],
-   "icon": {
-    "cc": "de"
-   },
-   "level": "regional",
-   "wiki": "2029 Brandenburg state election",
+   "level": "national",
+   "wiki": "Pakistani general election",
    "auto": true
   },
   {
@@ -3518,18 +3502,18 @@
   },
   {
    "k": "election",
-   "t": "Pakistani general election",
-   "w": "Pakistan",
+   "t": "Thuringian state election",
+   "w": "Germany",
    "a": "2029-01-01",
    "when": "2029",
    "cc": [
-    "pk"
+    "de"
    ],
    "icon": {
-    "cc": "pk"
+    "cc": "de"
    },
-   "level": "national",
-   "wiki": "Pakistani general election",
+   "level": "regional",
+   "wiki": "2029 Thuringian state election",
    "auto": true
   },
   {
@@ -3546,6 +3530,22 @@
    },
    "level": "regional",
    "wiki": "2029 Saxony state election",
+   "auto": true
+  },
+  {
+   "k": "election",
+   "t": "Brandenburg state election",
+   "w": "Germany",
+   "a": "2029-01-01",
+   "when": "2029",
+   "cc": [
+    "de"
+   ],
+   "icon": {
+    "cc": "de"
+   },
+   "level": "regional",
+   "wiki": "2029 Brandenburg state election",
    "auto": true
   },
   {
