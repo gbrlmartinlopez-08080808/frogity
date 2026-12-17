@@ -1,6 +1,6 @@
 {
  "v": 4,
- "built": "2026-12-16T09:17:34.222Z",
+ "built": "2026-12-17T06:14:07.614Z",
  "note": "Curated by Frogity; elections from Wikidata, refreshed through the day. Dates can move: check the organisers for the latest.",
  "events": [
   {
@@ -2195,22 +2195,6 @@
   },
   {
    "k": "election",
-   "t": "Serbian presidential election",
-   "w": "Serbia",
-   "a": "2027-01-01",
-   "when": "2027",
-   "cc": [
-    "rs"
-   ],
-   "icon": {
-    "cc": "rs"
-   },
-   "level": "national",
-   "wiki": "2027 Serbian presidential election",
-   "auto": true
-  },
-  {
-   "k": "election",
    "t": "Albanian presidential election",
    "w": "Albania",
    "a": "2027-01-01",
@@ -2291,6 +2275,22 @@
   },
   {
    "k": "election",
+   "t": "Tyrolean state election",
+   "w": "Austria",
+   "a": "2027-01-01",
+   "when": "2027",
+   "cc": [
+    "at"
+   ],
+   "icon": {
+    "cc": "at"
+   },
+   "level": "regional",
+   "wiki": "2027 Tyrolean state election",
+   "auto": true
+  },
+  {
+   "k": "election",
    "t": "Guatemalan legislative election",
    "w": "Guatemala",
    "a": "2027-01-01",
@@ -2307,18 +2307,18 @@
   },
   {
    "k": "election",
-   "t": "Tyrolean state election",
-   "w": "Austria",
+   "t": "Serbian presidential election",
+   "w": "Serbia",
    "a": "2027-01-01",
    "when": "2027",
    "cc": [
-    "at"
+    "rs"
    ],
    "icon": {
-    "cc": "at"
+    "cc": "rs"
    },
-   "level": "regional",
-   "wiki": "2027 Tyrolean state election",
+   "level": "national",
+   "wiki": "2027 Serbian presidential election",
    "auto": true
   },
   {
@@ -2579,21 +2579,6 @@
   },
   {
    "k": "election",
-   "t": "New South Wales state election",
-   "w": "Australia",
-   "a": "2027-01-30",
-   "cc": [
-    "au"
-   ],
-   "icon": {
-    "cc": "au"
-   },
-   "level": "regional",
-   "wiki": "2027 New South Wales state election",
-   "auto": true
-  },
-  {
-   "k": "election",
    "t": "German presidential election",
    "w": "Germany",
    "a": "2027-01-30",
@@ -2605,6 +2590,21 @@
    },
    "level": "national",
    "wiki": "2027 German presidential election",
+   "auto": true
+  },
+  {
+   "k": "election",
+   "t": "New South Wales state election",
+   "w": "Australia",
+   "a": "2027-01-30",
+   "cc": [
+    "au"
+   ],
+   "icon": {
+    "cc": "au"
+   },
+   "level": "regional",
+   "wiki": "2027 New South Wales state election",
    "auto": true
   },
   {
@@ -2759,21 +2759,6 @@
   },
   {
    "k": "election",
-   "t": "Valencian regional election",
-   "w": "Spain",
-   "a": "2027-05-23",
-   "cc": [
-    "es"
-   ],
-   "icon": {
-    "cc": "es"
-   },
-   "level": "regional",
-   "wiki": "Valencian regional election",
-   "auto": true
-  },
-  {
-   "k": "election",
    "t": "Madrilenian regional election",
    "w": "Spain",
    "a": "2027-05-23",
@@ -2879,21 +2864,6 @@
   },
   {
    "k": "election",
-   "t": "Omani general election",
-   "w": "Oman",
-   "a": "2027-10-01",
-   "cc": [
-    "om"
-   ],
-   "icon": {
-    "cc": "om"
-   },
-   "level": "national",
-   "wiki": "2027 Omani general election",
-   "auto": true
-  },
-  {
-   "k": "election",
    "t": "Lesotho general election",
    "w": "Lesotho",
    "a": "2027-10-01",
@@ -2905,6 +2875,21 @@
    },
    "level": "national",
    "wiki": "Lesotho general election",
+   "auto": true
+  },
+  {
+   "k": "election",
+   "t": "Omani general election",
+   "w": "Oman",
+   "a": "2027-10-01",
+   "cc": [
+    "om"
+   ],
+   "icon": {
+    "cc": "om"
+   },
+   "level": "national",
+   "wiki": "2027 Omani general election",
    "auto": true
   },
   {
@@ -3044,22 +3029,6 @@
   },
   {
    "k": "election",
-   "t": "Mauritanian parliamentary election",
-   "w": "Mauritania",
-   "a": "2028-01-01",
-   "when": "2028",
-   "cc": [
-    "mr"
-   ],
-   "icon": {
-    "cc": "mr"
-   },
-   "level": "national",
-   "wiki": "Mauritanian parliamentary election",
-   "auto": true
-  },
-  {
-   "k": "election",
    "t": "Israeli presidential election",
    "w": "Israel",
    "a": "2028-01-01",
@@ -3120,6 +3089,22 @@
    },
    "level": "regional",
    "wiki": "2028 Carinthian state election",
+   "auto": true
+  },
+  {
+   "k": "election",
+   "t": "Mauritanian parliamentary election",
+   "w": "Mauritania",
+   "a": "2028-01-01",
+   "when": "2028",
+   "cc": [
+    "mr"
+   ],
+   "icon": {
+    "cc": "mr"
+   },
+   "level": "national",
+   "wiki": "Mauritanian parliamentary election",
    "auto": true
   },
   {
@@ -3390,38 +3375,6 @@
   },
   {
    "k": "election",
-   "t": "Liberian parliamentary election",
-   "w": "Liberia",
-   "a": "2029-01-01",
-   "when": "2029",
-   "cc": [
-    "lr"
-   ],
-   "icon": {
-    "cc": "lr"
-   },
-   "level": "national",
-   "wiki": "Liberian parliamentary election",
-   "auto": true
-  },
-  {
-   "k": "election",
-   "t": "South African parliamentary election",
-   "w": "South Africa",
-   "a": "2029-01-01",
-   "when": "2029",
-   "cc": [
-    "za"
-   ],
-   "icon": {
-    "cc": "za"
-   },
-   "level": "national",
-   "wiki": "South African parliamentary election",
-   "auto": true
-  },
-  {
-   "k": "election",
    "t": "Italian presidential election",
    "w": "Italy",
    "a": "2029-01-01",
@@ -3454,7 +3407,7 @@
   },
   {
    "k": "election",
-   "t": "Saxony state election",
+   "t": "Brandenburg state election",
    "w": "Germany",
    "a": "2029-01-01",
    "when": "2029",
@@ -3465,7 +3418,7 @@
     "cc": "de"
    },
    "level": "regional",
-   "wiki": "2029 Saxony state election",
+   "wiki": "2029 Brandenburg state election",
    "auto": true
   },
   {
@@ -3518,6 +3471,38 @@
   },
   {
    "k": "election",
+   "t": "Liberian parliamentary election",
+   "w": "Liberia",
+   "a": "2029-01-01",
+   "when": "2029",
+   "cc": [
+    "lr"
+   ],
+   "icon": {
+    "cc": "lr"
+   },
+   "level": "national",
+   "wiki": "Liberian parliamentary election",
+   "auto": true
+  },
+  {
+   "k": "election",
+   "t": "South African parliamentary election",
+   "w": "South Africa",
+   "a": "2029-01-01",
+   "when": "2029",
+   "cc": [
+    "za"
+   ],
+   "icon": {
+    "cc": "za"
+   },
+   "level": "national",
+   "wiki": "South African parliamentary election",
+   "auto": true
+  },
+  {
+   "k": "election",
    "t": "Thuringian state election",
    "w": "Germany",
    "a": "2029-01-01",
@@ -3534,7 +3519,7 @@
   },
   {
    "k": "election",
-   "t": "Brandenburg state election",
+   "t": "Saxony state election",
    "w": "Germany",
    "a": "2029-01-01",
    "when": "2029",
@@ -3545,7 +3530,7 @@
     "cc": "de"
    },
    "level": "regional",
-   "wiki": "2029 Brandenburg state election",
+   "wiki": "2029 Saxony state election",
    "auto": true
   },
   {
